@@ -8,6 +8,7 @@ const iconv = require('iconv-lite');
 
 const root = path.join(__dirname, '..', '..');          // корень репозитория
 const out = path.join(__dirname, '..', 'resources', 'payload');
+const winpeOut = path.join(__dirname, '..', 'resources', 'winpe');
 
 function rmrf(p) { fs.rmSync(p, { recursive: true, force: true }); }
 function mkdir(p) { fs.mkdirSync(p, { recursive: true }); }
@@ -45,4 +46,11 @@ fs.writeFileSync(path.join(out, 'ISO', 'положите_образы_сюда.t
 fs.writeFileSync(path.join(out, 'RESCUE', 'спасённые_файлы.txt'),
   iconv.encode('Сюда мастер сохраняет спасённые файлы.\r\n', 'cp866'));
 
+// Сборщик WinPE (для установщика на Windows): кладём рядом build-winpe.ps1 и startnet.cmd
+rmrf(winpeOut);
+mkdir(winpeOut);
+copy(path.join(root, 'boot', 'winpe', 'build-winpe.ps1'), path.join(winpeOut, 'build-winpe.ps1'));
+copy(path.join(root, 'boot', 'winpe', 'startnet.cmd'), path.join(winpeOut, 'startnet.cmd'));
+
 console.log('payload собран в', out);
+console.log('winpe-сборщик собран в', winpeOut);

@@ -56,7 +56,7 @@ installBtn.addEventListener('click', async () => {
       tools: $('optTools').checked
     });
     if (res && res.ok) {
-      alert('Готово! Флешка собрана. Образы ОС кладите в папку ISO на флешке.');
+      alert(statusEl.textContent || 'Готово! Флешка собрана.');
     } else {
       setStatus('Ошибка: ' + (res && res.error ? res.error : 'неизвестно'), 0);
       alert('Ошибка: ' + (res && res.error ? res.error : 'неизвестно'));

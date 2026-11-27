@@ -35,6 +35,18 @@ jobs:
         with:
           node-version: 20
 
+      - name: Проверки (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -e
+          jq empty boot/ventoy/ventoy.json && echo "ventoy.json ок"
+          grep -q "HTA:APPLICATION" rescue/wizard/wizard.hta && echo "wizard.hta ок"
+          for js in installer/src/main/main.js installer/src/main/preload.js installer/src/main/ventoy.js installer/src/renderer/renderer.js installer/scripts/prepare-payload.js installer/scripts/fetch-ventoy.js; do
+            node --check "$js" && echo "$js ок"
+          done
+          node -e "JSON.parse(require('fs').readFileSync('installer/package.json','utf8'))" && echo "package.json ок"
+
       - name: Инструменты для RPM (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y rpm

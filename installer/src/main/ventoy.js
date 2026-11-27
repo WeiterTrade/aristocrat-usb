@@ -13,6 +13,33 @@ function ventoyDir() {
     : path.join(__dirname, '..', '..', 'resources', 'ventoy');
 }
 
+function winpeDir() {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, 'winpe')
+    : path.join(__dirname, '..', '..', 'resources', 'winpe');
+}
+
+// Сборка спасательной среды WinPE (нужен Windows ADK + дополнение WinPE).
+// Собирает Aristocrat_WinPE.iso прямо в папку ISO на флешке.
+async function buildWinpe(isoDir) {
+  const kits = 'C:\\Program Files (x86)\\Windows Kits\\10\\Assessment and Deployment Kit';
+  const dandi = path.join(kits, 'Deployment Tools', 'DandISetEnv.bat');
+  if (!fs.existsSync(dandi)) {
+    return { built: false, reason: 'не найден Windows ADK (нужны ADK и дополнение WinPE).' };
+  }
+  const script = path.join(winpeDir(), 'build-winpe.ps1');
+  if (!fs.existsSync(script)) return { built: false, reason: 'сборщик WinPE отсутствует.' };
+  const bat = path.join(os.tmpdir(), 'arist-winpe-' + Date.now() + '.bat');
+  fs.writeFileSync(bat,
+    '@echo off\r\n' +
+    'call "' + dandi + '"\r\n' +
+    'powershell -NoProfile -ExecutionPolicy Bypass -File "' + script + '" -Out "' + isoDir + '"\r\n');
+  const code = await runCode('cmd', ['/c', bat]);
+  try { fs.rmSync(bat, { force: true }); } catch (e) { /* ignore */ }
+  if (code === 0) return { built: true };
+  return { built: false, reason: 'сборка не удалась (код ' + code + '). Проверьте, что установлено дополнение WinPE для ADK.' };
+}
+
 function run(cmd, args, opts) {
   return new Promise((resolve, reject) => {
     execFile(cmd, args, Object.assign({ maxBuffer: 1024 * 1024 * 16 }, opts), (err, stdout, stderr) => {
@@ -126,9 +153,17 @@ async function install(opts, payloadDir, onProgress) {
     say(70, 'Ищу раздел данных флешки...');
     await new Promise((r) => setTimeout(r, 2500));
     const root = await winDataRoot(opts.device, opts.label || 'ARISTOCRAT');
-    say(88, 'Копирую меню, тему и инструменты...');
+    say(85, 'Копирую меню, тему и инструменты...');
     copyPayload(root, payloadDir, opts);
-    say(100, `Готово. Флешка собрана (${root}). Образы ОС кладите в папку ISO.`);
+    let winpeNote = '';
+    if (opts.winpe) {
+      say(90, 'Собираю спасательную среду WinPE — это может занять несколько минут...');
+      const r = await buildWinpe(path.join(root, 'ISO'));
+      winpeNote = r.built
+        ? ' Спасательная среда собрана — при загрузке появится пункт «Спасение».'
+        : ' Спасательная среда НЕ собрана: ' + r.reason;
+    }
+    say(100, `Готово. Флешка собрана (${root}).` + winpeNote);
   } else if (process.platform === 'linux') {
     const sh = findFile(vdir, 'Ventoy2Disk.sh');
     if (!sh) throw new Error('Ventoy не найден в сборке приложения.');
