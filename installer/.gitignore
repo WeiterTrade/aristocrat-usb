@@ -1,4 +1,5 @@
 node_modules/
 dist/
 resources/payload/
+resources/ventoy/
 npm-debug.log*

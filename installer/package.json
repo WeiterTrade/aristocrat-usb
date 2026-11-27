@@ -12,10 +12,12 @@
   "main": "src/main/main.js",
   "scripts": {
     "prepare-payload": "node scripts/prepare-payload.js",
-    "start": "npm run prepare-payload && electron .",
-    "dist": "npm run prepare-payload && electron-builder --publish never",
-    "dist:win": "npm run prepare-payload && electron-builder --win --publish never",
-    "dist:linux": "npm run prepare-payload && electron-builder --linux --publish never"
+    "fetch-ventoy": "node scripts/fetch-ventoy.js",
+    "prep": "npm run prepare-payload && npm run fetch-ventoy",
+    "start": "npm run prep && electron .",
+    "dist": "npm run prep && electron-builder --publish never",
+    "dist:win": "npm run prep && electron-builder --win --publish never",
+    "dist:linux": "npm run prep && electron-builder --linux --publish never"
   },
   "devDependencies": {
     "electron": "^31.7.6",
@@ -38,6 +40,10 @@
       {
         "from": "resources/payload",
         "to": "payload"
+      },
+      {
+        "from": "resources/ventoy",
+        "to": "ventoy"
       }
     ],
     "win": {

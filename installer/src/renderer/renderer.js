@@ -1,4 +1,8 @@
 const $ = (id) => document.getElementById(id);
+
+$('min').addEventListener('click', () => window.api.minimize());
+$('close').addEventListener('click', () => window.api.close());
+
 const drives = $('drives');
 const statusEl = $('status');
 const bar = $('bar');

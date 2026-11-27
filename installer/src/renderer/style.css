@@ -3,8 +3,28 @@ html, body { margin: 0; height: 100%; }
 body {
   background: #0f1419; color: #e6edf3;
   font-family: "Segoe UI", system-ui, sans-serif; font-size: 15px;
-  display: flex; flex-direction: column; padding: 28px 32px; user-select: none;
+  display: flex; flex-direction: column; user-select: none;
 }
+
+/* Своя рамка окна */
+.titlebar {
+  height: 40px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: space-between;
+  background: #0a0e12; border-bottom: 1px solid #1f2a33;
+  -webkit-app-region: drag;
+}
+.tb-name {
+  padding-left: 16px; font-size: 13px; color: #8b99a6; letter-spacing: 1px;
+}
+.tb-controls { display: flex; height: 100%; -webkit-app-region: no-drag; }
+.tb-btn {
+  width: 46px; height: 100%; border: 0; background: transparent;
+  color: #8b99a6; font-size: 15px; cursor: pointer; border-radius: 0;
+}
+.tb-btn:hover { background: #182029; color: #e6edf3; }
+.tb-close:hover { background: #c0392b; color: #fff; }
+
+.content { flex-grow: 1; display: flex; flex-direction: column; padding: 26px 32px; min-height: 0; }
 
 header { position: relative; margin-bottom: 20px; }
 header .badge {

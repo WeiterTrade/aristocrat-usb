@@ -15,18 +15,21 @@ function createWindow() {
     width: 920,
     height: 720,
     resizable: false,
+    frame: false,
     backgroundColor: '#0f1419',
     title: 'Aristocrat USB',
-    autoHideMenuBar: true,
+    icon: path.join(__dirname, '..', '..', 'build', 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false
     }
   });
-  win.setMenuBarVisibility(false);
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
 }
+
+ipcMain.on('win-minimize', () => { if (win) win.minimize(); });
+ipcMain.on('win-close', () => { if (win) win.close(); });
 
 app.whenReady().then(createWindow);
 

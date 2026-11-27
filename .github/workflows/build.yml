@@ -39,7 +39,7 @@ jobs:
           echo "::endgroup::"
 
           echo "::group::JS установщика"
-          for js in installer/src/main/main.js installer/src/main/preload.js installer/src/main/ventoy.js installer/src/renderer/renderer.js installer/scripts/prepare-payload.js; do
+          for js in installer/src/main/main.js installer/src/main/preload.js installer/src/main/ventoy.js installer/src/renderer/renderer.js installer/scripts/prepare-payload.js installer/scripts/fetch-ventoy.js; do
             node --check "$js" && echo "$js: синтаксис ок"
           done
           node -e "JSON.parse(require('fs').readFileSync('installer/package.json','utf8'))" && echo "package.json: ок"
