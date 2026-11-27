@@ -54,12 +54,8 @@ async function main() {
   await download(asset.browser_download_url, archive);
 
   console.log('Распаковываю...');
-  if (isWin) {
-    execFileSync('powershell.exe', ['-NoProfile', '-Command',
-      `Expand-Archive -Path "${archive}" -DestinationPath "${work}" -Force`], { stdio: 'inherit' });
-  } else {
-    execFileSync('tar', ['-xzf', archive, '-C', work], { stdio: 'inherit' });
-  }
+  // tar есть и в Windows 10+, и в Linux; -xf сам определяет формат (zip/tar.gz).
+  execFileSync('tar', ['-xf', archive, '-C', work], { stdio: 'inherit' });
 
   const inner = fs.readdirSync(work, { withFileTypes: true })
     .filter((e) => e.isDirectory() && /^ventoy-/.test(e.name))
