@@ -1,0 +1,45 @@
+{
+  "control": [
+    { "VTOY_MENU_TIMEOUT": "9" },
+    { "VTOY_DEFAULT_MENU_MODE": "0" },
+    { "VTOY_FILE_FLT_WINDOWS": "0" },
+    { "VTOY_SORT_FIELD": "name" },
+    { "VTOY_MENU_LANGUAGE": "ru_RU" }
+  ],
+
+  "theme": {
+    "file": "/ventoy/theme/theme.txt",
+    "gfxmode": "1920x1080",
+    "display_mode": "GUI",
+    "ventoy_left": "5%",
+    "ventoy_top": "80%",
+    "ventoy_color": "#2dd4bf"
+  },
+
+  "menu_alias": [
+    { "image": "/ISO/Aristocrat_WinPE.iso",   "alias": "Спасение — рабочий стол Windows" },
+    { "image": "/ISO/Aristocrat_Linux.iso",   "alias": "Спасение — Linux (битые диски)" },
+    { "image": "/ISO/SystemRescue.iso",       "alias": "Спасение — SystemRescue" },
+    { "image": "/ISO/memtest86.iso",          "alias": "Проверка памяти — Memtest86+" }
+  ],
+
+  "menu_class": [
+    { "key": "Aristocrat_WinPE", "class": "rescue" },
+    { "key": "Aristocrat_Linux", "class": "rescue" },
+    { "key": "SystemRescue",     "class": "rescue" },
+    { "key": "memtest",          "class": "tool" },
+    { "key": "Win",              "class": "windows" },
+    { "key": "Ubuntu",           "class": "linux" },
+    { "key": "ubuntu",           "class": "linux" }
+  ],
+
+  "menu_tip": {
+    "left": "5%",
+    "top": "82%",
+    "color": "#8b99a6",
+    "tips": [
+      { "image": "/ISO/Aristocrat_WinPE.iso", "tip": "Мастер спасения и ремонта. Диск пациента — только чтение." },
+      { "image": "/ISO/Aristocrat_Linux.iso", "tip": "Для умирающих дисков: снятие образа, восстановление удалённых файлов." }
+    ]
+  }
+}
