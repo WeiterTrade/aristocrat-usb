@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<title>Aristocrat USB — Мастер спасения</title>
+<HTA:APPLICATION
+    ID="aristocrat"
+    APPLICATIONNAME="Aristocrat USB"
+    BORDER="thin"
+    CAPTION="yes"
+    SHOWINTASKBAR="yes"
+    SINGLEINSTANCE="yes"
+    SYSMENU="yes"
+    SCROLL="no"
+    MAXIMIZEBUTTON="yes"
+    MINIMIZEBUTTON="yes"
+    ICON="" />
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #0f1419; color: #e6edf3;
+    font-family: "Segoe UI", Tahoma, sans-serif; font-size: 15px;
+    height: 100%; overflow: hidden;
+  }
+  .bar {
+    background: #0a0e12; border-bottom: 1px solid #26313d;
+    padding: 14px 24px;
+  }
+  .bar .t { color: #2dd4bf; font-size: 18px; font-weight: bold; letter-spacing: 1px; }
+  .bar .s { color: #9aa7b4; font-size: 13px; }
+  .badge {
+    float: right; border: 1px solid #2dd4bf; color: #2dd4bf;
+    border-radius: 6px; padding: 5px 12px; font-size: 12px; margin-top: -2px;
+  }
+  .wrap { padding: 26px 32px; }
+  .h1 { font-size: 23px; font-weight: bold; margin: 0 0 4px 0; }
+  .sub { color: #9aa7b4; font-size: 14px; margin: 0 0 20px 0; }
+  .grid { width: 68%; display: inline-block; vertical-align: top; }
+  .side {
+    width: 29%; display: inline-block; vertical-align: top; margin-left: 2%;
+    border: 1px solid #26313d; border-radius: 10px; padding: 18px; font-size: 14px;
+    line-height: 1.5; color: #c9d3dc;
+  }
+  .side b { color: #2dd4bf; }
+  .side .warn { color: #fbbf24; border-top: 1px solid #26313d; margin-top: 12px; padding-top: 12px; }
+  .btn {
+    display: block; width: 100%; text-align: left; cursor: pointer;
+    background: #182029; color: #e6edf3; border: 1px solid #26313d;
+    border-radius: 10px; padding: 16px 18px; margin: 0 0 12px 0; font-size: 16px;
+  }
+  .btn:hover { border-color: #2dd4bf; }
+  .btn .d { display: block; color: #9aa7b4; font-size: 13px; margin-top: 3px; }
+  .btn.primary { background: #2dd4bf; color: #04201c; border: 0; font-weight: bold; }
+  .btn.primary .d { color: #0a3c35; }
+  .foot {
+    position: absolute; bottom: 14px; left: 0; width: 100%;
+    padding: 0 32px; color: #4a5866; font-size: 12px;
+  }
+  .foot .r { float: right; }
+  pre { white-space: pre-wrap; font-family: Consolas, monospace; font-size: 13px; color: #c9d3dc; }
+  .link { color: #2dd4bf; cursor: pointer; }
+</style>
+<script language="JavaScript">
+  function qs(id){ return document.getElementById(id); }
+  function show(id){ qs('menu').style.display='none'; qs('diag').style.display='none'; qs(id).style.display='block'; }
+
+  // Папка мастера и путь к reanimator.bat (на уровень выше, в TOOLS)
+  function baseDir(){
+    var p = unescape(location.pathname);               // /E:/TOOLS/wizard/wizard.hta
+    if (p.charAt(0)=='/') p = p.substr(1);
+    p = p.replace(/\//g,'\\');
+    var i = p.lastIndexOf('\\');
+    return p.substr(0, i);                              // E:\TOOLS\wizard
+  }
+  function reanimator(){
+    var d = baseDir();
+    var up = d.substr(0, d.lastIndexOf('\\'));          // E:\TOOLS
+    return up + '\\reanimator.bat';
+  }
+  function run(cmd){
+    try { new ActiveXObject('WScript.Shell').Run(cmd, 1, false); }
+    catch(e){ alert('Не удалось запустить:\n' + cmd + '\n\n' + e.message); }
+  }
+  function runRean(){ run('cmd /c "' + reanimator() + '"'); }
+
+  function diagnose(){
+    show('diag');
+    qs('diagout').innerText = 'Собираю сведения о дисках...';
+    try {
+      var sh = new ActiveXObject('WScript.Shell');
+      var ex = sh.Exec('cmd /c wmic diskdrive get Index,Model,Size,Status /format:list');
+      var out = ex.StdOut.ReadAll();
+      if (!out || out.replace(/\s/g,'')=='') { out = '(wmic не дал ответа в этой среде)'; }
+      qs('diagout').innerText = out;
+    } catch(e){
+      qs('diagout').innerText = 'Автоматическая диагностика недоступна в этой среде.\n'
+        + 'Откройте «Спасти файлы» — мастер сам найдёт диски.';
+    }
+  }
+
+  window.onload = function(){ try { window.resizeTo(1000, 720); } catch(e){} };
+</script>
+</head>
+<body>
+
+<div class="bar">
+  <span class="badge">Диск пациента — только чтение</span>
+  <div class="t">ARISTOCRAT USB</div>
+  <div class="s">Мастер спасения и ремонта</div>
+</div>
+
+<!-- ГЛАВНОЕ МЕНЮ -->
+<div id="menu" class="wrap">
+  <div class="h1">С чего начнём?</div>
+  <div class="sub">Сначала спасаем файлы, ремонт — только после этого.</div>
+
+  <div class="grid">
+    <div class="btn primary" onclick="runRean()">
+      Спасти файлы
+      <span class="d">Рабочий стол, документы, фото, видео всех пользователей — на флешку</span>
+    </div>
+    <div class="btn" onclick="runRean()">
+      Вылечить Windows
+      <span class="d">Автоматический ремонт: реестр, системные файлы, загрузчик</span>
+    </div>
+    <div class="btn" onclick="runRean()">
+      Восстановить удалённые файлы
+      <span class="d">Поиск по сигнатурам, сохранение на другой диск</span>
+    </div>
+    <div class="btn" onclick="runRean()">
+      Сброс пароля Windows
+      <span class="d">Для локальной учётной записи, с откатом</span>
+    </div>
+    <div class="btn" onclick="diagnose()">
+      Диагностика дисков
+      <span class="d">Показать диски и их состояние</span>
+    </div>
+  </div>
+
+  <div class="side">
+    <b>Как это работает</b><br>
+    Кнопки открывают мастер <i>reanimator</i> в консоли — он находит диски и ведёт
+    по шагам. Диск пациента не изменяется, пока вы сами не подтвердите ремонт.
+    <div class="warn">Если диск щёлкает или всё очень медленно — сразу спасайте
+    самое важное по папкам: диск может умирать.</div>
+  </div>
+</div>
+
+<!-- ДИАГНОСТИКА -->
+<div id="diag" class="wrap" style="display:none">
+  <div class="h1">Диагностика дисков</div>
+  <div class="sub"><span class="link" onclick="show('menu')">&larr; Назад в меню</span></div>
+  <pre id="diagout">—</pre>
+</div>
+
+<div class="foot">
+  Aristocrat TEAM
+  <span class="r">by Олег Поляев</span>
+</div>
+
+</body>
+</html>

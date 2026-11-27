@@ -28,17 +28,27 @@
 | Папка | Содержимое |
 | --- | --- |
 | `docs/` | Спецификация проекта |
-| `installer/windows/` | Установщик для Windows (портативная версия и установка) |
+| `installer/windows/` | Графический установщик для Windows (окно на WPF) |
 | `installer/linux/` | Установщик для Linux (AppImage, RPM, DEB) |
-| `boot/ventoy/` | Конфигурация загрузочного меню на базе Ventoy |
-| `rescue/scripts/` | Скрипты спасения и ремонта |
+| `boot/ventoy/` | Конфигурация загрузочного меню и тема на базе Ventoy |
+| `boot/winpe/` | Автозапуск мастера в спасательной среде Windows |
+| `rescue/scripts/` | Скрипт-реаниматор (спасение и ремонт) |
+| `rescue/wizard/` | Мастер-экран в стиле макетов (HTA) |
+| `build/` | Скрипты сборки флешки |
 | `mockups/` | Макеты экранов |
 
-## Как собрать флешку (временный способ)
+## Как собрать флешку
 
-Пока полноценного установщика нет, спасти файлы можно скриптом
-[`rescue/scripts/reanimator.bat`](rescue/scripts/reanimator.bat). Инструкция —
-в [`rescue/scripts/README.txt`](rescue/scripts/README.txt).
+- **Графический установщик (Windows):** запустите
+  [`installer/windows/Запустить установщик.cmd`](installer/windows) — окно выбора
+  флешки, галочек и кнопка «Установить».
+- **Скриптом (Windows/Linux):** `build/build-usb.ps1` или `build/build-usb.sh` —
+  см. [`build/README.md`](build/README.md).
+- **Готовая раскладка:** скачайте артефакт `aristocrat-usb-payload` из вкладки
+  **Actions** и распакуйте на уже подготовленную Ventoy-флешку.
+
+Отдельно спасти файлы можно скриптом
+[`rescue/scripts/reanimator.bat`](rescue/scripts/reanimator.bat).
 
 ## Лицензия
 

@@ -13,11 +13,19 @@ jobs:
       - name: Забрать код
         uses: actions/checkout@v4
 
-      - name: Проверить конфиг и скрипты
+      - name: Проверить конфиг, разметку и скрипты
         run: |
           set -e
           echo "::group::ventoy.json"
           jq empty boot/ventoy/ventoy.json && echo "ventoy.json: валидный JSON"
+          echo "::endgroup::"
+
+          echo "::group::XAML установщика"
+          xmllint --noout installer/windows/ui.xaml && echo "ui.xaml: валидный XML"
+          echo "::endgroup::"
+
+          echo "::group::HTA мастера"
+          grep -q "HTA:APPLICATION" rescue/wizard/wizard.hta && echo "wizard.hta: на месте"
           echo "::endgroup::"
 
           echo "::group::bash -n"
@@ -25,14 +33,14 @@ jobs:
           echo "::endgroup::"
 
           echo "::group::shellcheck"
-          if command -v shellcheck >/dev/null; then
-            shellcheck -S warning build/build-usb.sh || true
-          fi
+          command -v shellcheck >/dev/null && shellcheck -S warning build/build-usb.sh || true
           echo "::endgroup::"
 
           echo "::group::PowerShell"
           if command -v pwsh >/dev/null; then
-            pwsh -NoProfile -Command '$e=$null; [void][System.Management.Automation.Language.Parser]::ParseFile("build/build-usb.ps1",[ref]$null,[ref]$e); if($e){$e|%{Write-Host $_.Message}; exit 1} else {Write-Host "build-usb.ps1: синтаксис ок"}'
+            for ps in build/build-usb.ps1 installer/windows/AristocratUSB.ps1; do
+              pwsh -NoProfile -Command "\$e=\$null; [void][System.Management.Automation.Language.Parser]::ParseFile('$ps',[ref]\$null,[ref]\$e); if(\$e){\$e|%{Write-Host \$_.Message}; exit 1} else {Write-Host '$ps: синтаксис ок'}"
+            done
           fi
           echo "::endgroup::"
 
@@ -40,31 +48,41 @@ jobs:
         run: |
           set -e
           OUT=dist/aristocrat-usb
-          mkdir -p "$OUT/ventoy" "$OUT/ISO" "$OUT/RESCUE" "$OUT/TOOLS"
+          mkdir -p "$OUT/ventoy" "$OUT/ISO" "$OUT/RESCUE" "$OUT/TOOLS/wizard"
 
-          # меню и тема
           cp boot/ventoy/ventoy.json "$OUT/ventoy/ventoy.json"
           cp -r boot/ventoy/theme "$OUT/ventoy/theme"
 
-          # скрипт-реаниматор: рабочая копия в кодировке CP866 с переводом
-          # строк CRLF (консоль Windows)
+          # Скрипт-реаниматор: рабочая копия в CP866 с CRLF (консоль Windows)
           iconv -f UTF-8 -t CP866//TRANSLIT rescue/scripts/reanimator.bat | sed 's/$/\r/' > "$OUT/TOOLS/reanimator.bat"
           iconv -f UTF-8 -t CP866//TRANSLIT rescue/scripts/README.txt     | sed 's/$/\r/' > "$OUT/TOOLS/README.txt"
 
-          # пустые папки с пометкой, чтобы попали в архив
+          # Мастер-экран (HTA)
+          cp rescue/wizard/wizard.hta "$OUT/TOOLS/wizard/wizard.hta"
+
           echo "Сюда кладите образы ОС (WinPE, SystemRescue, Windows, Ubuntu)." > "$OUT/ISO/_положите_образы_сюда.txt"
           echo "Сюда мастер сохраняет спасённые файлы." > "$OUT/RESCUE/_спасённые_файлы.txt"
-
           cp README.md "$OUT/ARISTOCRAT_USB.md"
 
           echo "Содержимое payload:"
           find "$OUT" -type f | sort
 
+      - name: Собрать установщик для Windows
+        run: |
+          set -e
+          OUT=dist/installer-windows
+          mkdir -p "$OUT"
+          cp installer/windows/AristocratUSB.ps1 "$OUT/"
+          cp installer/windows/ui.xaml "$OUT/"
+          cp "installer/windows/Запустить установщик.cmd" "$OUT/"
+          cp installer/windows/README.md "$OUT/" 2>/dev/null || true
+          echo "Установщик:"
+          find "$OUT" -type f | sort
+
       - name: Проверить, что все части темы на месте
         run: |
           set -e
-          need="background.png theme.txt select_c.png icons/rescue.png"
-          for f in $need; do
+          for f in background.png theme.txt select_c.png icons/rescue.png; do
             test -f "dist/aristocrat-usb/ventoy/theme/$f" || { echo "НЕТ файла темы: $f"; exit 1; }
           done
           echo "Тема укомплектована."
@@ -76,6 +94,13 @@ jobs:
           path: dist/aristocrat-usb/**
           if-no-files-found: error
 
+      - name: Артефакт — установщик для Windows
+        uses: actions/upload-artifact@v4
+        with:
+          name: aristocrat-usb-installer
+          path: dist/installer-windows/**
+          if-no-files-found: error
+
       - name: Артефакт — только скрипты спасения
         uses: actions/upload-artifact@v4
         with:
@@ -83,4 +108,5 @@ jobs:
           path: |
             dist/aristocrat-usb/TOOLS/reanimator.bat
             dist/aristocrat-usb/TOOLS/README.txt
+            dist/aristocrat-usb/TOOLS/wizard/wizard.hta
           if-no-files-found: error
