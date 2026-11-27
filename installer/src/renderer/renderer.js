@@ -43,7 +43,12 @@ installBtn.addEventListener('click', async () => {
   const device = drives.value;
   if (!device) { alert('Сначала выберите флешку.'); return; }
   const name = ($('label').value || 'ARISTOCRAT').trim().toUpperCase().slice(0, 11);
-  if (!confirm('Все данные на выбранной флешке будут стёрты. Продолжить?')) return;
+  var warn = 'Все данные на выбранной флешке будут стёрты.';
+  if ($('optWinpe').checked && window.api.platform === 'win32') {
+    warn += '\n\nДля спасательной среды в первый раз будет скачан и установлен Windows ADK ' +
+            '(несколько сотен МБ) — установка может занять 10–20 минут.';
+  }
+  if (!confirm(warn + '\n\nПродолжить?')) return;
 
   installBtn.disabled = true;
   refreshBtn.disabled = true;

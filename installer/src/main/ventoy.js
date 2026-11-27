@@ -4,8 +4,30 @@
 const os = require('os');
 const fs = require('fs');
 const path = require('path');
+const https = require('https');
 const { app } = require('electron');
 const { execFile, spawn } = require('child_process');
+
+// Ссылки Microsoft на установщики Windows ADK и дополнения WinPE (fwlink).
+// Если ссылка перестанет работать, установщик подскажет открыть aka.ms/adk.
+const ADK_URL = 'https://go.microsoft.com/fwlink/?linkid=2289980';
+const ADK_WINPE_URL = 'https://go.microsoft.com/fwlink/?linkid=2289981';
+
+function httpsDownload(url, dest) {
+  return new Promise((resolve, reject) => {
+    https.get(url, { headers: { 'User-Agent': 'aristocrat-usb' } }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        res.resume();
+        return resolve(httpsDownload(res.headers.location, dest));
+      }
+      if (res.statusCode !== 200) { res.resume(); return reject(new Error('HTTP ' + res.statusCode)); }
+      const file = fs.createWriteStream(dest);
+      res.pipe(file);
+      file.on('finish', () => file.close(() => resolve(dest)));
+      file.on('error', reject);
+    }).on('error', reject);
+  });
+}
 
 function ventoyDir() {
   return app.isPackaged
@@ -19,25 +41,54 @@ function winpeDir() {
     : path.join(__dirname, '..', '..', 'resources', 'winpe');
 }
 
-// Сборка спасательной среды WinPE (нужен Windows ADK + дополнение WinPE).
-// Собирает Aristocrat_WinPE.iso прямо в папку ISO на флешке.
-async function buildWinpe(isoDir) {
-  const kits = 'C:\\Program Files (x86)\\Windows Kits\\10\\Assessment and Deployment Kit';
-  const dandi = path.join(kits, 'Deployment Tools', 'DandISetEnv.bat');
-  if (!fs.existsSync(dandi)) {
-    return { built: false, reason: 'не найден Windows ADK (нужны ADK и дополнение WinPE).' };
+const ADK_DANDI = 'C:\\Program Files (x86)\\Windows Kits\\10\\Assessment and Deployment Kit\\Deployment Tools\\DandISetEnv.bat';
+
+// Скачать и тихо установить Windows ADK + дополнение WinPE, если их нет.
+async function ensureAdk(say) {
+  if (fs.existsSync(ADK_DANDI)) return { ok: true };
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'adk-'));
+
+  say(90, 'Скачиваю установщик Windows ADK...');
+  const adk = path.join(work, 'adksetup.exe');
+  try { await httpsDownload(ADK_URL, adk); }
+  catch (e) { return { ok: false, reason: 'не удалось скачать ADK (откройте aka.ms/adk вручную).' }; }
+
+  say(92, 'Устанавливаю Windows ADK (несколько сотен МБ, это надолго)...');
+  let code = await runCode(adk, ['/quiet', '/norestart', '/features', 'OptionId.DeploymentTools']);
+  if (code !== 0) return { ok: false, reason: 'установка ADK не удалась (код ' + code + ').' };
+
+  say(94, 'Скачиваю дополнение WinPE...');
+  const pe = path.join(work, 'adkwinpesetup.exe');
+  try { await httpsDownload(ADK_WINPE_URL, pe); }
+  catch (e) { return { ok: false, reason: 'не удалось скачать дополнение WinPE.' }; }
+
+  say(95, 'Устанавливаю дополнение WinPE...');
+  code = await runCode(pe, ['/quiet', '/norestart', '/features', 'OptionId.WindowsPreinstallationEnvironment']);
+  if (code !== 0) return { ok: false, reason: 'установка дополнения WinPE не удалась (код ' + code + ').' };
+
+  try { fs.rmSync(work, { recursive: true, force: true }); } catch (e) { /* ignore */ }
+  if (!fs.existsSync(ADK_DANDI)) return { ok: false, reason: 'ADK установлен, но инструменты не найдены — перезапустите установщик.' };
+  return { ok: true };
+}
+
+// Сборка спасательной среды WinPE. Если ADK нет — сначала ставит его сам.
+async function buildWinpe(isoDir, say) {
+  if (!fs.existsSync(ADK_DANDI)) {
+    const a = await ensureAdk(say);
+    if (!a.ok) return { built: false, reason: a.reason };
   }
   const script = path.join(winpeDir(), 'build-winpe.ps1');
   if (!fs.existsSync(script)) return { built: false, reason: 'сборщик WinPE отсутствует.' };
+  say(97, 'Собираю образ WinPE...');
   const bat = path.join(os.tmpdir(), 'arist-winpe-' + Date.now() + '.bat');
   fs.writeFileSync(bat,
     '@echo off\r\n' +
-    'call "' + dandi + '"\r\n' +
+    'call "' + ADK_DANDI + '"\r\n' +
     'powershell -NoProfile -ExecutionPolicy Bypass -File "' + script + '" -Out "' + isoDir + '"\r\n');
   const code = await runCode('cmd', ['/c', bat]);
   try { fs.rmSync(bat, { force: true }); } catch (e) { /* ignore */ }
   if (code === 0) return { built: true };
-  return { built: false, reason: 'сборка не удалась (код ' + code + '). Проверьте, что установлено дополнение WinPE для ADK.' };
+  return { built: false, reason: 'сборка образа не удалась (код ' + code + ').' };
 }
 
 function run(cmd, args, opts) {
@@ -157,8 +208,8 @@ async function install(opts, payloadDir, onProgress) {
     copyPayload(root, payloadDir, opts);
     let winpeNote = '';
     if (opts.winpe) {
-      say(90, 'Собираю спасательную среду WinPE — это может занять несколько минут...');
-      const r = await buildWinpe(path.join(root, 'ISO'));
+      say(90, 'Готовлю спасательную среду WinPE — при первом разе поставится Windows ADK, это надолго...');
+      const r = await buildWinpe(path.join(root, 'ISO'), say);
       winpeNote = r.built
         ? ' Спасательная среда собрана — при загрузке появится пункт «Спасение».'
         : ' Спасательная среда НЕ собрана: ' + r.reason;
