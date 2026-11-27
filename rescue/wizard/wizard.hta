@@ -115,6 +115,7 @@
   <span class="brand">ARISTOCRAT USB <span>· Мастер спасения</span></span>
   <span class="right">
     <span id="modeChip" class="chip">Только чтение</span>
+    <span class="tbtn" onclick="screenshot()">Снимок экрана</span>
     <span class="tbtn" onclick="nav('files')">Файловый менеджер</span>
     <span class="tbtn" onclick="openTools()">Инструменты</span>
   </span>
@@ -543,15 +544,58 @@ function renderReport(){
   m.innerHTML = html;
   ST._report = lines.join("\r\n");
 }
-function saveReport(){
-  if (!ST.dstLetter){ alert("Нет приёмника для сохранения."); return; }
+// Корень флешки Aristocrat (раздел данных) — по скрытой метке .aristocrat-data,
+// не зависим от буквы и выбранного приёмника.
+function findFlashRoot(){
+  if (!fso) return null;
   try {
-    var p = ST.dstLetter + ":\\aristocrat_report.txt";
+    for (var e = new Enumerator(fso.Drives); !e.atEnd(); e.moveNext()){
+      var d = e.item();
+      try {
+        if (d.IsReady && fso.FileExists(d.DriveLetter + ":\\.aristocrat-data"))
+          return d.DriveLetter + ":\\";
+      } catch(_1){}
+    }
+  } catch(_2){}
+  // запас — выбранный приёмник
+  if (ST.dstLetter) return ST.dstLetter + ":\\";
+  return null;
+}
+
+function ensureDir(p){ try { if (!fso.FolderExists(p)) fso.CreateFolder(p); } catch(e){} }
+function pad2(n){ return (n<10?"0":"")+n; }
+function stamp(){ var d=new Date(); return ""+d.getFullYear()+pad2(d.getMonth()+1)+pad2(d.getDate())+"-"+pad2(d.getHours())+pad2(d.getMinutes())+pad2(d.getSeconds()); }
+
+function saveReport(){
+  var root = findFlashRoot();
+  if (!root){ alert("Флешка не найдена для сохранения."); return; }
+  try {
+    ensureDir(root + "RESCUE");
+    var p = root + "RESCUE\\aristocrat_report.txt";
     var f = fso.CreateTextFile(p, true);
     f.WriteLine("ARISTOCRAT USB — отчёт"); f.WriteLine(new Date().toLocaleString()); f.WriteLine("");
     f.Write(ST._report); f.Close();
-    alert("Отчёт сохранён: " + p);
-  } catch(e){ alert("Не удалось сохранить отчёт."); }
+    alert("Отчёт сохранён:\n" + p);
+  } catch(e){ alert("Не удалось сохранить отчёт: " + e.message); }
+}
+
+// Снимок экрана на флешку (RESCUE\screenshots) через PowerShell (.NET GDI+).
+function screenshot(){
+  if (!sh || !fso){ alert("Снимок недоступен в этой среде."); return; }
+  var root = findFlashRoot();
+  if (!root){ alert("Флешка не найдена для снимка."); return; }
+  ensureDir(root + "RESCUE"); ensureDir(root + "RESCUE\\screenshots");
+  var out = root + "RESCUE\\screenshots\\shot-" + stamp() + ".png";
+  var ps = "Add-Type -AssemblyName System.Windows.Forms,System.Drawing;"
+    + "$r=[System.Windows.Forms.SystemInformation]::VirtualScreen;"
+    + "$b=New-Object System.Drawing.Bitmap($r.Width,$r.Height);"
+    + "$g=[System.Drawing.Graphics]::FromImage($b);"
+    + "$g.CopyFromScreen($r.Location,[System.Drawing.Point]::Empty,$r.Size);"
+    + "$b.Save('" + out + "');";
+  var cmd = "powershell -NoProfile -ExecutionPolicy Bypass -Command \"" + ps + "\"";
+  try { sh.Run(cmd, 0, true); } catch(e){}
+  if (fso.FileExists(out)) alert("Скриншот сохранён:\n" + out);
+  else alert("Не удалось сделать снимок в этой среде.");
 }
 
 // ---------------------------------------------------------------

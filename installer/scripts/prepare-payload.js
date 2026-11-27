@@ -57,6 +57,8 @@ rmrf(winpeOut);
 mkdir(winpeOut);
 copy(path.join(root, 'boot', 'winpe', 'build-winpe.ps1'), path.join(winpeOut, 'build-winpe.ps1'));
 copy(path.join(root, 'boot', 'winpe', 'startnet.cmd'), path.join(winpeOut, 'startnet.cmd'));
+// Мастер встраиваем в образ WinPE (он станет оболочкой — сразу полный экран, без cmd)
+copy(path.join(root, 'rescue', 'wizard', 'wizard.hta'), path.join(winpeOut, 'wizard.hta'));
 
 console.log('payload собран в', out);
 console.log('winpe-сборщик собран в', winpeOut);

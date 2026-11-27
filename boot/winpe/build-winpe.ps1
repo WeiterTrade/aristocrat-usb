@@ -85,8 +85,23 @@ try {
     & dism.exe /Image:$mount /Add-Driver /Driver:$Drivers /Recurse /ForceUnsigned
   }
 
-  # --- 5. автозапуск мастера ---
-  Info "Прописываю автозапуск мастера (startnet.cmd)"
+  # --- 5. мастер как ОБОЛОЧКА WinPE (без cmd, сразу на весь экран) ---
+  Info "Встраиваю мастер и делаю его оболочкой WinPE"
+  $aris = Join-Path $mount "Aristocrat"
+  New-Item -ItemType Directory -Force -Path $aris | Out-Null
+  $wiz = Join-Path $ScriptDir "wizard.hta"
+  if (Test-Path $wiz) { Copy-Item $wiz (Join-Path $aris "wizard.hta") -Force }
+  else { Write-Host "  ВНИМАНИЕ: wizard.hta не найден рядом со сборщиком" -ForegroundColor Yellow }
+
+  # winpeshl.ini: 1) wpeinit (драйверы/мышь) 2) мастер на весь экран 3) cmd как запас,
+  # если пользователь закроет мастер (иначе WinPE просто перезагрузится).
+  $winpeshl = "[LaunchApps]`r`n" +
+    "%SYSTEMROOT%\System32\wpeinit.exe`r`n" +
+    "%SYSTEMROOT%\System32\mshta.exe, `"X:\Aristocrat\wizard.hta`"`r`n" +
+    "%SYSTEMROOT%\System32\cmd.exe`r`n"
+  Set-Content -Path (Join-Path $mount "Windows\System32\winpeshl.ini") -Value $winpeshl -Encoding Ascii -NoNewline
+
+  # startnet.cmd оставляем на случай, если winpeshl.ini будет удалён
   Copy-Item (Join-Path $ScriptDir "startnet.cmd") (Join-Path $mount "Windows\System32\startnet.cmd") -Force
 }
 finally {
