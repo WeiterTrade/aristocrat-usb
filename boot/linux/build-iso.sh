@@ -25,6 +25,16 @@ lb config \
   --apt-indices false \
   --memtest none \
   --archive-areas "main contrib non-free non-free-firmware" \
+  --mirror-bootstrap "http://deb.debian.org/debian/" \
+  --mirror-chroot "http://deb.debian.org/debian/" \
+  --mirror-chroot-security "http://security.debian.org/debian-security/" \
+  --mirror-binary "http://deb.debian.org/debian/" \
+  --mirror-binary-security "http://security.debian.org/debian-security/" \
+  --parent-mirror-bootstrap "http://deb.debian.org/debian/" \
+  --parent-mirror-chroot "http://deb.debian.org/debian/" \
+  --parent-mirror-chroot-security "http://security.debian.org/debian-security/" \
+  --parent-mirror-binary "http://deb.debian.org/debian/" \
+  --parent-mirror-binary-security "http://security.debian.org/debian-security/" \
   --bootappend-live "boot=live components quiet splash username=user hostname=aristocrat" \
   --iso-application "Aristocrat Linux" \
   --iso-publisher "Aristocrat TEAM" \
