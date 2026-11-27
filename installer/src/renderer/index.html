@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>Aristocrat USB</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="badge">Aristocrat TEAM</div>
+    <div class="title">ARISTOCRAT USB</div>
+    <div class="sub">Подготовка спасательной загрузочной флешки</div>
+    <div class="accent"></div>
+  </header>
+
+  <main>
+    <label class="lbl">Флешка</label>
+    <div class="row">
+      <select id="drives"></select>
+      <button id="refresh" class="ghost">Обновить</button>
+    </div>
+
+    <label class="lbl">Что установить</label>
+    <div class="checks">
+      <label><input type="checkbox" id="optWinpe" checked> Спасательная среда Windows (WinPE)</label>
+      <label><input type="checkbox" id="optLinux" checked> Спасательная среда Linux (битые диски)</label>
+      <label><input type="checkbox" id="optTools" checked> Утилиты и мастер-реаниматор</label>
+    </div>
+
+    <label class="lbl">Имя флешки</label>
+    <input type="text" id="label" value="ARISTOCRAT" maxlength="11" class="name">
+
+    <div class="warn">
+      Внимание: все данные на выбранной флешке будут стёрты. Образы ОС вы потом
+      просто кладёте в папку ISO на флешке.
+    </div>
+  </main>
+
+  <footer>
+    <div class="prog"><div id="bar"></div></div>
+    <div class="foot-row">
+      <div class="status-wrap">
+        <div id="status">Готов к установке.</div>
+        <div class="author">by Олег Поляев</div>
+      </div>
+      <button id="install" class="primary">Установить</button>
+    </div>
+  </footer>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

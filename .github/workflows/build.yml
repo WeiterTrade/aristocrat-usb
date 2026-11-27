@@ -20,10 +20,6 @@ jobs:
           jq empty boot/ventoy/ventoy.json && echo "ventoy.json: валидный JSON"
           echo "::endgroup::"
 
-          echo "::group::XAML установщика"
-          xmllint --noout installer/windows/ui.xaml && echo "ui.xaml: валидный XML"
-          echo "::endgroup::"
-
           echo "::group::HTA мастера"
           grep -q "HTA:APPLICATION" rescue/wizard/wizard.hta && echo "wizard.hta: на месте"
           echo "::endgroup::"
@@ -38,10 +34,15 @@ jobs:
 
           echo "::group::PowerShell"
           if command -v pwsh >/dev/null; then
-            for ps in build/build-usb.ps1 installer/windows/AristocratUSB.ps1; do
-              pwsh -NoProfile -Command "\$e=\$null; [void][System.Management.Automation.Language.Parser]::ParseFile('$ps',[ref]\$null,[ref]\$e); if(\$e){\$e|%{Write-Host \$_.Message}; exit 1} else {Write-Host '$ps: синтаксис ок'}"
-            done
+            pwsh -NoProfile -Command "\$e=\$null; [void][System.Management.Automation.Language.Parser]::ParseFile('build/build-usb.ps1',[ref]\$null,[ref]\$e); if(\$e){\$e|%{Write-Host \$_.Message}; exit 1} else {Write-Host 'build-usb.ps1: синтаксис ок'}"
           fi
+          echo "::endgroup::"
+
+          echo "::group::JS установщика"
+          for js in installer/src/main/main.js installer/src/main/preload.js installer/src/main/ventoy.js installer/src/renderer/renderer.js installer/scripts/prepare-payload.js; do
+            node --check "$js" && echo "$js: синтаксис ок"
+          done
+          node -e "JSON.parse(require('fs').readFileSync('installer/package.json','utf8'))" && echo "package.json: ок"
           echo "::endgroup::"
 
       - name: Собрать payload флешки
@@ -67,18 +68,6 @@ jobs:
           echo "Содержимое payload:"
           find "$OUT" -type f | sort
 
-      - name: Собрать установщик для Windows
-        run: |
-          set -e
-          OUT=dist/installer-windows
-          mkdir -p "$OUT"
-          cp installer/windows/AristocratUSB.ps1 "$OUT/"
-          cp installer/windows/ui.xaml "$OUT/"
-          cp "installer/windows/Запустить установщик.cmd" "$OUT/"
-          cp installer/windows/README.md "$OUT/" 2>/dev/null || true
-          echo "Установщик:"
-          find "$OUT" -type f | sort
-
       - name: Проверить, что все части темы на месте
         run: |
           set -e
@@ -92,13 +81,6 @@ jobs:
         with:
           name: aristocrat-usb-payload
           path: dist/aristocrat-usb/**
-          if-no-files-found: error
-
-      - name: Артефакт — установщик для Windows
-        uses: actions/upload-artifact@v4
-        with:
-          name: aristocrat-usb-installer
-          path: dist/installer-windows/**
           if-no-files-found: error
 
       - name: Артефакт — только скрипты спасения

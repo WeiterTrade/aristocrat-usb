@@ -28,8 +28,16 @@ if exist "%HERE%tools\robocopy.exe" set "ROBO=%HERE%tools\robocopy.exe"
 if not defined ROBO if exist "%SystemRoot%\System32\robocopy.exe" set "ROBO=%SystemRoot%\System32\robocopy.exe"
 if defined ROBO (set "TOOL=robocopy") else (set "TOOL=xcopy")
 
+rem Прямой переход к действию (из мастера-окна): /rescue /heal /undelete /pwd
+set "JUMP="
+if /i "%~1"=="/rescue"   set "JUMP=opt_users"
+if /i "%~1"=="/heal"     set "JUMP=heal_auto"
+if /i "%~1"=="/undelete" set "JUMP=opt_undelete"
+if /i "%~1"=="/pwd"      set "JUMP=pwd"
+
 call :log "===== Сеанс Aristocrat USB начат ====="
 
+if defined JUMP goto afterintro
 cls
 echo.
 echo  ============================================================
@@ -49,9 +57,11 @@ echo   не поместятся файлы больше 4 ГБ).
 echo.
 pause
 
+:afterintro
 call :findwin
 if /i "%DSTROOT%"=="%WIN%" call :chgdst
 call :setdst
+if defined JUMP goto %JUMP%
 
 rem ================================================================
 :menu

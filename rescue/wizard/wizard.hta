@@ -82,7 +82,7 @@
     try { new ActiveXObject('WScript.Shell').Run(cmd, 1, false); }
     catch(e){ alert('Не удалось запустить:\n' + cmd + '\n\n' + e.message); }
   }
-  function runRean(){ run('cmd /c "' + reanimator() + '"'); }
+  function runRean(arg){ run('cmd /c ""' + reanimator() + '" ' + (arg || '') + '"'); }
 
   function diagnose(){
     show('diag');
@@ -116,19 +116,19 @@
   <div class="sub">Сначала спасаем файлы, ремонт — только после этого.</div>
 
   <div class="grid">
-    <div class="btn primary" onclick="runRean()">
+    <div class="btn primary" onclick="runRean('/rescue')">
       Спасти файлы
       <span class="d">Рабочий стол, документы, фото, видео всех пользователей — на флешку</span>
     </div>
-    <div class="btn" onclick="runRean()">
+    <div class="btn" onclick="runRean('/heal')">
       Вылечить Windows
       <span class="d">Автоматический ремонт: реестр, системные файлы, загрузчик</span>
     </div>
-    <div class="btn" onclick="runRean()">
+    <div class="btn" onclick="runRean('/undelete')">
       Восстановить удалённые файлы
       <span class="d">Поиск по сигнатурам, сохранение на другой диск</span>
     </div>
-    <div class="btn" onclick="runRean()">
+    <div class="btn" onclick="runRean('/pwd')">
       Сброс пароля Windows
       <span class="d">Для локальной учётной записи, с откатом</span>
     </div>

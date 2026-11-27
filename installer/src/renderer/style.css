@@ -1,0 +1,54 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: #0f1419; color: #e6edf3;
+  font-family: "Segoe UI", system-ui, sans-serif; font-size: 15px;
+  display: flex; flex-direction: column; padding: 28px 32px; user-select: none;
+}
+
+header { position: relative; margin-bottom: 20px; }
+header .badge {
+  position: absolute; right: 0; top: 2px;
+  border: 1px solid #26313d; color: #8b99a6; border-radius: 6px;
+  padding: 4px 10px; font-size: 12px;
+}
+header .title { color: #2dd4bf; font-size: 30px; font-weight: 700; letter-spacing: 1px; }
+header .sub { color: #8b99a6; font-size: 14px; margin-top: 4px; }
+header .accent { width: 260px; height: 2px; background: #2dd4bf; margin-top: 12px; }
+
+main { flex-grow: 1; }
+.lbl { display: block; color: #8b99a6; font-size: 13px; margin: 0 0 6px; }
+.lbl:not(:first-child) { margin-top: 18px; }
+
+.row { display: flex; gap: 10px; }
+select, .name {
+  background: #182029; color: #e6edf3; border: 1px solid #26313d;
+  border-radius: 8px; padding: 9px 12px; font-size: 14px; font-family: inherit;
+}
+select { flex-grow: 1; height: 38px; }
+.name { width: 260px; }
+
+button { font-family: inherit; cursor: pointer; border-radius: 8px; }
+.ghost { background: #182029; color: #e6edf3; border: 1px solid #26313d; padding: 0 16px; }
+.ghost:hover { border-color: #2dd4bf; }
+.primary {
+  background: #2dd4bf; color: #04201c; border: 0; font-weight: 700; font-size: 15px;
+  padding: 13px 26px;
+}
+.primary:disabled { opacity: 0.5; cursor: default; }
+
+.checks { display: flex; flex-direction: column; gap: 8px; }
+.checks label { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.checks input { width: 16px; height: 16px; accent-color: #2dd4bf; }
+
+.warn {
+  background: #182029; border: 1px solid #f59e0b; border-radius: 8px;
+  padding: 14px; color: #c9d3dc; font-size: 13px; line-height: 1.5; margin-top: 20px;
+}
+
+footer { margin-top: 18px; }
+.prog { height: 6px; background: #0a0e12; border-radius: 3px; overflow: hidden; }
+#bar { height: 6px; width: 0; background: #2dd4bf; transition: width 0.3s; }
+.foot-row { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }
+#status { color: #c9d3dc; font-size: 13px; }
+.author { color: #4a5866; font-size: 12px; margin-top: 2px; }
