@@ -5,13 +5,17 @@
   "description": "Aristocrat USB — установщик спасательной загрузочной флешки",
   "author": "Олег Поляев (Aristocrat TEAM) <o.poliaev@gmail.com>",
   "license": "GPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/WeiterTrade/aristocrat-usb.git"
+  },
   "main": "src/main/main.js",
   "scripts": {
     "prepare-payload": "node scripts/prepare-payload.js",
     "start": "npm run prepare-payload && electron .",
-    "dist": "npm run prepare-payload && electron-builder",
-    "dist:win": "npm run prepare-payload && electron-builder --win",
-    "dist:linux": "npm run prepare-payload && electron-builder --linux"
+    "dist": "npm run prepare-payload && electron-builder --publish never",
+    "dist:win": "npm run prepare-payload && electron-builder --win --publish never",
+    "dist:linux": "npm run prepare-payload && electron-builder --linux --publish never"
   },
   "devDependencies": {
     "electron": "^31.7.6",

@@ -46,8 +46,6 @@ jobs:
       - name: Собрать бинарники
         working-directory: installer
         run: npm run ${{ matrix.script }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Список собранного
         working-directory: installer
