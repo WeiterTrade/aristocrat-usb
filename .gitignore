@@ -1,0 +1,18 @@
+# Образы и крупные бинарники не храним в git
+*.iso
+*.img
+*.wim
+*.vhd
+*.vhdx
+*.zip
+*.7z
+
+# Сборка
+/build/
+/dist/
+/out/
+
+# Системное
+.DS_Store
+Thumbs.db
+*.log
