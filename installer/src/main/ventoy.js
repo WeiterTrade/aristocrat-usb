@@ -152,12 +152,15 @@ function freeLetters(n) {
 }
 
 async function partition(diskNumber, esp, data) {
+  // MBR + FAT32(активный) для загрузки + exFAT для данных.
+  // На съёмных флешках EFI-раздел на GPT Windows создавать не даёт (0x80004005).
   const script =
     'select disk ' + diskNumber + '\r\n' +
+    'attributes disk clear readonly\r\n' +
     'clean\r\n' +
-    'convert gpt\r\n' +
-    'create partition efi size=512\r\n' +
+    'create partition primary size=1024\r\n' +
     'format fs=fat32 quick label=ARISTEFI\r\n' +
+    'active\r\n' +
     'assign letter=' + esp + '\r\n' +
     'create partition primary\r\n' +
     'format fs=exfat quick label=ARISTDATA\r\n' +
@@ -165,9 +168,13 @@ async function partition(diskNumber, esp, data) {
     'exit\r\n';
   const sp = path.join(os.tmpdir(), 'arist-dp-' + Date.now() + '.txt');
   fs.writeFileSync(sp, script, 'latin1');
-  const code = await runCode('cmd', ['/c', 'diskpart /s "' + sp + '"']);
+  const log = path.join(os.homedir(), 'aristocrat-diskpart.log');
+  let out = '';
+  try { out = await run('cmd', ['/c', 'diskpart /s "' + sp + '"']); }
+  catch (e) { out = (e.stdout || '') + '\n' + (e.message || ''); }
+  try { fs.writeFileSync(log, out, 'utf8'); } catch (e) { /* ignore */ }
   try { fs.rmSync(sp, { force: true }); } catch (e) { /* ignore */ }
-  return code;
+  return { out: out, log: log };
 }
 
 function copyPayload(root, payloadDir, opts) {
@@ -206,12 +213,13 @@ async function installWin(opts, payloadDir, say) {
   if (letters.length < 2) throw new Error('Нет свободных букв дисков для разметки.');
   const esp = letters[0], data = letters[1];
 
-  say(5, 'Размечаю флешку (EFI + данные)...');
-  const pc = await partition(opts.device, esp, data);
-  await new Promise((r) => setTimeout(r, 2500));
+  say(5, 'Размечаю флешку (загрузочный + данные)...');
+  const pr = await partition(opts.device, esp, data);
+  await new Promise((r) => setTimeout(r, 3500));
   const espRoot = esp + ':\\', dataRoot = data + ':\\';
   if (!fs.existsSync(espRoot) || !fs.existsSync(dataRoot)) {
-    throw new Error('Разметка не удалась (diskpart код ' + pc + '). Разделы не появились.');
+    const tail = (pr.out || '').split(/\r?\n/).filter((l) => l.trim()).slice(-5).join(' | ');
+    throw new Error('Разметка не удалась. ' + tail + ' — подробности в ' + pr.log + '. Закройте окна проводника с флешкой и повторите.');
   }
 
   say(25, 'Ставлю загрузчик GRUB на EFI-раздел...');
