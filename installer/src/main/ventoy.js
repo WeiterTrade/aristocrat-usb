@@ -23,6 +23,20 @@ function runCode(cmd, args, opts) {
     p.on('close', (code) => resolve(code === null ? -1 : code));
   });
 }
+// Запуск с захватом вывода в кодировке консоли Windows (CP866/ibm866).
+function decodeOem(buf) {
+  try { return new TextDecoder('ibm866').decode(buf || Buffer.alloc(0)); }
+  catch (e) { return (buf || Buffer.alloc(0)).toString('latin1'); }
+}
+function runText(cmd, args, opts) {
+  return new Promise((resolve) => {
+    execFile(cmd, args, Object.assign({ encoding: 'buffer', maxBuffer: 1024 * 1024 * 16 }, opts), (err, stdout, stderr) => {
+      const out = decodeOem(stdout) + decodeOem(stderr);
+      const code = err && typeof err.code === 'number' ? err.code : (err ? 1 : 0);
+      resolve({ code: code, out: out });
+    });
+  });
+}
 function httpsDownload(url, dest) {
   return new Promise((resolve, reject) => {
     https.get(url, { headers: { 'User-Agent': 'aristocrat-usb' } }, (res) => {
@@ -155,8 +169,10 @@ async function partition(diskNumber, esp, data) {
   // MBR + FAT32(активный) для загрузки + exFAT для данных.
   // На съёмных флешках EFI-раздел на GPT Windows создавать не даёт (0x80004005).
   const script =
+    'rescan\r\n' +
     'select disk ' + diskNumber + '\r\n' +
     'attributes disk clear readonly\r\n' +
+    'online disk noerr\r\n' +
     'clean\r\n' +
     'create partition primary size=1024\r\n' +
     'format fs=fat32 quick label=ARISTEFI\r\n' +
@@ -169,12 +185,10 @@ async function partition(diskNumber, esp, data) {
   const sp = path.join(os.tmpdir(), 'arist-dp-' + Date.now() + '.txt');
   fs.writeFileSync(sp, script, 'latin1');
   const log = path.join(os.homedir(), 'aristocrat-diskpart.log');
-  let out = '';
-  try { out = await run('cmd', ['/c', 'diskpart /s "' + sp + '"']); }
-  catch (e) { out = (e.stdout || '') + '\n' + (e.message || ''); }
-  try { fs.writeFileSync(log, out, 'utf8'); } catch (e) { /* ignore */ }
+  const r = await runText('diskpart', ['/s', sp]);
+  try { fs.writeFileSync(log, 'Команды:\r\n' + script + '\r\n--- Вывод diskpart ---\r\n' + r.out, 'utf8'); } catch (e) { /* ignore */ }
   try { fs.rmSync(sp, { force: true }); } catch (e) { /* ignore */ }
-  return { out: out, log: log };
+  return { out: r.out, log: log };
 }
 
 function copyPayload(root, payloadDir, opts) {
