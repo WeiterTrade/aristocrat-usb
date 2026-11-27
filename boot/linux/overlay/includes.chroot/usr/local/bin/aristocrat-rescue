@@ -32,7 +32,7 @@ window { background-color: %(bg)s; }
 .icon { font-size: 30px; }
 .top { background-color: #0b1016; }
 textview, textview text { background-color: %(card)s; color: %(fg)s; font-family: monospace; font-size: 13px; }
-button.flat { background: none; border: none; color: %(muted)s; }
+button.flat { background-color: transparent; background-image: none; border-width: 0; color: %(muted)s; }
 button.flat:hover { color: %(fg)s; }
 """ % {"bg": BG, "accent": ACCENT, "card": CARD, "card2": CARD2, "fg": FG, "muted": MUTED})
 
@@ -80,10 +80,13 @@ class App(Gtk.Window):
         self.fullscreen()
         self.connect("destroy", Gtk.main_quit)
 
-        prov = Gtk.CssProvider()
-        prov.load_from_data(CSS.encode("utf-8"))
-        Gtk.StyleContext.add_provider_for_screen(
-            Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        try:
+            prov = Gtk.CssProvider()
+            prov.load_from_data(CSS.encode("utf-8"))
+            Gtk.StyleContext.add_provider_for_screen(
+                Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        except Exception:
+            pass  # без темы приложение всё равно работает
 
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.add(root)
@@ -102,7 +105,7 @@ class App(Gtk.Window):
         top.get_style_context().add_class("top")
         top.set_border_width(14)
         brand = Gtk.Label()
-        brand.set_markup('<span class="brand">ARISTOCRAT USB</span>')
+        brand.set_markup('<span foreground="%s" weight="heavy" size="xx-large">ARISTOCRAT USB</span>' % ACCENT)
         brand.get_style_context().add_class("brand")
         sub = Gtk.Label(label="· спасательная среда (Linux)")
         sub.get_style_context().add_class("brandsub")
