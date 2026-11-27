@@ -34,7 +34,9 @@ jobs:
 
           echo "::group::PowerShell"
           if command -v pwsh >/dev/null; then
-            pwsh -NoProfile -Command "\$e=\$null; [void][System.Management.Automation.Language.Parser]::ParseFile('build/build-usb.ps1',[ref]\$null,[ref]\$e); if(\$e){\$e|%{Write-Host \$_.Message}; exit 1} else {Write-Host 'build-usb.ps1: синтаксис ок'}"
+            for ps in build/build-usb.ps1 boot/winpe/build-winpe.ps1; do
+              pwsh -NoProfile -Command "\$e=\$null; [void][System.Management.Automation.Language.Parser]::ParseFile('$ps',[ref]\$null,[ref]\$e); if(\$e){\$e|%{Write-Host \$_.Message}; exit 1} else {Write-Host '$ps: синтаксис ок'}"
+            done
           fi
           echo "::endgroup::"
 
