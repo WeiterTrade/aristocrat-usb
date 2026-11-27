@@ -11,6 +11,43 @@ permissions:
   contents: write
 
 jobs:
+  bootloader:
+    name: Сборка загрузчика GRUB
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Инструменты GRUB
+        run: sudo apt-get update && sudo apt-get install -y grub-efi-amd64-bin grub-efi-ia32-bin grub-pc-bin grub-common
+
+      - name: Собрать GRUB (UEFI x64/x86 + BIOS)
+        run: |
+          set -e
+          MODS="part_gpt part_msdos fat exfat ntfs iso9660 search search_fs_file search_fs_uuid search_label normal configfile loopback chain boot linux gfxterm gfxmenu video all_video png jpeg font test echo ls cat halt reboot regexp probe gettext true sleep terminal minicmd"
+          mkdir -p out/EFI/BOOT out/boot/grub/fonts out/boot/grub/i386-pc
+          grub-mkimage -O x86_64-efi -p "/boot/grub" -o out/EFI/BOOT/BOOTX64.EFI $MODS
+          grub-mkimage -O i386-efi   -p "/boot/grub" -o out/EFI/BOOT/BOOTIA32.EFI $MODS
+          # BIOS: core.img (запускается из загрузочного сектора boot.img)
+          grub-mkimage -O i386-pc -p "/boot/grub" -o out/boot/grub/i386-pc/core.img biosdisk $MODS
+          cp /usr/lib/grub/i386-pc/boot.img out/boot/grub/i386-pc/ 2>/dev/null || true
+          cp -r /usr/lib/grub/i386-pc out/boot/grub/ 2>/dev/null || true
+          cp -r /usr/lib/grub/x86_64-efi out/boot/grub/ 2>/dev/null || true
+          cp /usr/share/grub/unicode.pf2 out/boot/grub/fonts/unicode.pf2
+          # тема и конфиг
+          cp boot/grub/grub.cfg out/boot/grub/grub.cfg
+          cp -r boot/grub/theme out/boot/grub/theme
+          echo "Aristocrat USB boot partition marker" > out/boot/grub/aristocrat.id
+          echo "=== Содержимое загрузчика ==="
+          find out -maxdepth 3 -type f | sort
+          ls -la out/EFI/BOOT/
+
+      - name: Артефакт — загрузчик
+        uses: actions/upload-artifact@v4
+        with:
+          name: bootloader-grub
+          path: out/**
+          if-no-files-found: error
+
   build:
     strategy:
       fail-fast: false

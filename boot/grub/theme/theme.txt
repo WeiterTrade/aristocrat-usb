@@ -1,0 +1,38 @@
+# Тема загрузочного меню Aristocrat USB (GRUB2 theme для Ventoy)
+# Тёмный фон, бирюзовый акцент. Кириллица рендерится шрифтом Unifont,
+# встроенным в Ventoy.
+
+title-text: ""
+desktop-image: "background.png"
+desktop-color: "#070a0d"
+terminal-font: "Unifont Regular 16"
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+
+# Список пунктов ложится в левую зону под шапкой, слева от инфопанели.
+# Шапка, инфопанель и нижняя строка уже нарисованы на фоне (background.png).
++ boot_menu {
+    left   = 5%
+    top    = 24%
+    width  = 53%
+    height = 60%
+
+    item_font           = "Unifont Regular 16"
+    item_color          = "#d7e0e8"
+    selected_item_color = "#04201c"
+    item_height         = 44
+    item_padding        = 10
+    item_spacing        = 8
+    item_icon_space     = 14
+    icon_width          = 32
+    icon_height         = 32
+
+    selected_item_pixmap_style = "select_*.png"
+
+    scrollbar          = true
+    scrollbar_width    = 10
+    scrollbar_thumb    = "thumb_*.png"
+    scrollbar_frame    = "scrollbar_*.png"
+}
