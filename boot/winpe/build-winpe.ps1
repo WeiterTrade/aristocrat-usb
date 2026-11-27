@@ -41,17 +41,21 @@ if (-not (Test-Path $OCs)) { Die "Не найдена папка компоне�
 $mount = Join-Path $Work "mount"
 if (Test-Path $Work) { Remove-Item $Work -Recurse -Force }
 
+Write-Host "WinPERoot = $env:WinPERoot"
+Write-Host "OCs       = $OCs"
+
 # --- 1. копия WinPE ---
 Info "Создаю рабочую копию WinPE ($Arch)..."
-& copype.cmd $Arch $Work | Out-Null
+& copype.cmd $Arch $Work
+if ($LASTEXITCODE -ne 0) { Die "copype вернул код $LASTEXITCODE (проверьте дополнение WinPE для ADK)." }
 
 $wim = Join-Path $Work "media\sources\boot.wim"
 if (-not (Test-Path $wim)) { Die "copype не создал boot.wim." }
 
 # --- 2. монтирую образ ---
 Info "Монтирую boot.wim..."
-New-Item -ItemType Directory -Force -Path $mount | Out-Null
-& dism.exe /Mount-Image /ImageFile:$wim /Index:1 /MountDir:$mount | Out-Null
+New-Item -ItemType Directory -Force -Path $mount
+& dism.exe /Mount-Image /ImageFile:$wim /Index:1 /MountDir:$mount
 
 try {
   # --- 3. добавляю компоненты (порядок важен) ---
@@ -69,15 +73,15 @@ try {
     $cab = Join-Path $OCs "$c.cab"
     if (-not (Test-Path $cab)) { Write-Host "  пропуск (нет): $c" -ForegroundColor Yellow; continue }
     Info "Компонент $c"
-    & dism.exe /Image:$mount /Add-Package /PackagePath:$cab | Out-Null
+    & dism.exe /Image:$mount /Add-Package /PackagePath:$cab
     $lang = Join-Path $OCs "en-us\$($c)_en-us.cab"
-    if (Test-Path $lang) { & dism.exe /Image:$mount /Add-Package /PackagePath:$lang | Out-Null }
+    if (Test-Path $lang) { & dism.exe /Image:$mount /Add-Package /PackagePath:$lang }
   }
 
   # --- 4. драйверы (необязательно) ---
   if ($Drivers -and (Test-Path $Drivers)) {
     Info "Добавляю драйверы из $Drivers"
-    & dism.exe /Image:$mount /Add-Driver /Driver:$Drivers /Recurse /ForceUnsigned | Out-Null
+    & dism.exe /Image:$mount /Add-Driver /Driver:$Drivers /Recurse /ForceUnsigned
   }
 
   # --- 5. автозапуск мастера ---
@@ -86,14 +90,16 @@ try {
 }
 finally {
   Info "Сохраняю образ..."
-  & dism.exe /Unmount-Image /MountDir:$mount /Commit | Out-Null
+  & dism.exe /Unmount-Image /MountDir:$mount /Commit
 }
 
 # --- 6. собираю ISO ---
-if (-not (Test-Path $Out)) { New-Item -ItemType Directory -Force -Path $Out | Out-Null }
+if (-not (Test-Path $Out)) { New-Item -ItemType Directory -Force -Path $Out }
 $iso = Join-Path $Out "Aristocrat_WinPE.iso"
 Info "Собираю ISO: $iso"
-& MakeWinPEMedia.cmd /ISO $Work $iso | Out-Null
+& MakeWinPEMedia.cmd /ISO $Work $iso
+if ($LASTEXITCODE -ne 0) { Die "MakeWinPEMedia вернул код $LASTEXITCODE." }
+if (-not (Test-Path $iso)) { Die "ISO не создан." }
 
 Remove-Item $Work -Recurse -Force -ErrorAction SilentlyContinue
 Info "Готово."
