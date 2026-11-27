@@ -9,11 +9,12 @@
     APPLICATIONNAME="Aristocrat USB"
     BORDER="none"
     CAPTION="no"
-    SHOWINTASKBAR="yes"
+    SHOWINTASKBAR="no"
     SINGLEINSTANCE="yes"
     SCROLL="no"
+    SYSMENU="no"
     MAXIMIZEBUTTON="no"
-    WINDOWSTATE="maximize" />
+    MINIMIZEBUTTON="no" />
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; }
@@ -118,6 +119,7 @@
     <span class="tbtn" onclick="screenshot()">Снимок экрана</span>
     <span class="tbtn" onclick="nav('files')">Файловый менеджер</span>
     <span class="tbtn" onclick="openTools()">Инструменты</span>
+    <span class="tbtn" onclick="exitWizard()" style="border-color:#5a3030;color:#e58a8a">Выход</span>
   </span>
 </div>
 
@@ -729,7 +731,26 @@ function launchRecovery(){
 }
 
 // ---------------------------------------------------------------
-window.onload = function(){ try { window.resizeTo(screen.availWidth, screen.availHeight); } catch(e){} nav("diag"); };
+// Полноэкранный «киоск»: в режиме IE=edge mshta игнорирует CAPTION=no и рисует
+// заголовок окна. Чтобы не было ни рамки, ни синего фона WinPE вокруг — сдвигаем
+// окно так, чтобы рамка и заголовок ушли за края экрана, а содержимое заняло весь
+// экран. Работает независимо от того, honor-ится CAPTION или нет.
+function goKiosk(){
+  try {
+    var w = screen.width, h = screen.height;
+    window.moveTo(-4, -34);
+    window.resizeTo(w + 8, h + 38);
+  } catch(e){
+    try { window.resizeTo(screen.availWidth, screen.availHeight); } catch(e2){}
+  }
+}
+function exitWizard(){
+  if (!confirm("Выйти и вернуться в загрузочное меню (перезагрузка)?")) return;
+  try { if (sh) sh.Run("wpeutil reboot", 0, false); } catch(e){}
+  try { if (sh) sh.Run("shutdown /r /t 0", 0, false); } catch(e){}
+}
+window.onload = function(){ goKiosk(); nav("diag"); };
+window.onresize = function(){ /* удерживаем киоск */ };
 </script>
 </body>
 </html>

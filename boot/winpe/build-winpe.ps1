@@ -93,12 +93,12 @@ try {
   if (Test-Path $wiz) { Copy-Item $wiz (Join-Path $aris "wizard.hta") -Force }
   else { Write-Host "  ВНИМАНИЕ: wizard.hta не найден рядом со сборщиком" -ForegroundColor Yellow }
 
-  # winpeshl.ini: 1) wpeinit (драйверы/мышь) 2) мастер на весь экран 3) cmd как запас,
-  # если пользователь закроет мастер (иначе WinPE просто перезагрузится).
+  # winpeshl.ini: 1) wpeinit (драйверы/мышь) 2) мастер на весь экран.
+  # Когда мастер закрывается (кнопка «Выход»), winpeshl завершается и WinPE
+  # перезагружается — то есть возврат в загрузочное меню. Никакого cmd.
   $winpeshl = "[LaunchApps]`r`n" +
     "%SYSTEMROOT%\System32\wpeinit.exe`r`n" +
-    "%SYSTEMROOT%\System32\mshta.exe, `"X:\Aristocrat\wizard.hta`"`r`n" +
-    "%SYSTEMROOT%\System32\cmd.exe`r`n"
+    "%SYSTEMROOT%\System32\mshta.exe, `"X:\Aristocrat\wizard.hta`"`r`n"
   Set-Content -Path (Join-Path $mount "Windows\System32\winpeshl.ini") -Value $winpeshl -Encoding Ascii -NoNewline
 
   # startnet.cmd оставляем на случай, если winpeshl.ini будет удалён
