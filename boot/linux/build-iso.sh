@@ -21,8 +21,6 @@ lb config \
   --mode debian \
   --distribution bookworm \
   --security false \
-  --updates false \
-  --backports false \
   --architectures amd64 \
   --binary-images iso-hybrid \
   --debian-installer none \
