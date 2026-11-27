@@ -11,16 +11,18 @@ terminal-top: "0"
 terminal-width: "100%"
 terminal-height: "100%"
 
+# Список пунктов ложится в левую зону под шапкой, слева от инфопанели.
+# Шапка, инфопанель и нижняя строка уже нарисованы на фоне (background.png).
 + boot_menu {
-    left   = 7%
-    top    = 32%
-    width  = 62%
-    height = 52%
+    left   = 5%
+    top    = 24%
+    width  = 53%
+    height = 60%
 
     item_font           = "Unifont Regular 16"
     item_color          = "#d7e0e8"
     selected_item_color = "#04201c"
-    item_height         = 42
+    item_height         = 44
     item_padding        = 10
     item_spacing        = 8
     item_icon_space     = 14
@@ -33,14 +35,4 @@ terminal-height: "100%"
     scrollbar_width    = 10
     scrollbar_thumb    = "thumb_*.png"
     scrollbar_frame    = "scrollbar_*.png"
-}
-
-+ label {
-    top   = 87%
-    left  = 7%
-    width = 62%
-    align = "left"
-    text  = "Enter — запуск     Клавиши вверх/вниз — выбор     F1 — справка"
-    color = "#8b99a6"
-    font  = "Unifont Regular 16"
 }

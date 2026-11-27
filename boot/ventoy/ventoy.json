@@ -12,15 +12,15 @@
     "gfxmode": "1920x1080",
     "display_mode": "GUI",
     "ventoy_left": "5%",
-    "ventoy_top": "80%",
-    "ventoy_color": "#2dd4bf"
+    "ventoy_top": "91%",
+    "ventoy_color": "#3c4a56"
   },
 
   "menu_alias": [
-    { "image": "/ISO/Aristocrat_WinPE.iso",   "alias": "Спасение — рабочий стол Windows" },
+    { "image": "/ISO/Aristocrat_WinPE.iso",   "alias": "Спасение — Windows-среда (мастер)" },
     { "image": "/ISO/Aristocrat_Linux.iso",   "alias": "Спасение — Linux (битые диски)" },
     { "image": "/ISO/SystemRescue.iso",       "alias": "Спасение — SystemRescue" },
-    { "image": "/ISO/memtest86.iso",          "alias": "Проверка памяти — Memtest86+" }
+    { "image": "/ISO/memtest86.iso",          "alias": "Утилиты — проверка памяти Memtest86+" }
   ],
 
   "menu_class": [

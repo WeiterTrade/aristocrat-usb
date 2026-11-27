@@ -84,13 +84,22 @@ async function buildWinpe(isoDir, say) {
   if (!a.ok) return { built: false, reason: a.reason };
   var script = path.join(winpeDir(), 'build-winpe.ps1');
   if (!fs.existsSync(script)) return { built: false, reason: 'сборщик WinPE отсутствует.' };
+
+  // Выгружаем драйверы этого компьютера, чтобы в WinPE работали тачпад, диски и сеть.
+  say(96, 'Собираю драйверы этого компьютера для среды...');
+  var drv = path.join(os.tmpdir(), 'arist-drv-' + Date.now());
+  try { fs.mkdirSync(drv, { recursive: true }); } catch (e) { /* ignore */ }
+  try { await runCode('cmd', ['/c', 'dism /online /export-driver /destination:"' + drv + '"']); } catch (e) { /* ignore */ }
+  var drvArg = '';
+  try { if (fs.readdirSync(drv).length > 0) drvArg = ' -Drivers "' + drv + '"'; } catch (e) { /* ignore */ }
+
   say(97, 'Собираю образ WinPE (несколько минут)...');
   var logFile = path.join(path.parse(isoDir).root, 'aristocrat-winpe-build.log');
   var bat = path.join(os.tmpdir(), 'arist-winpe-' + Date.now() + '.bat');
   fs.writeFileSync(bat,
     '@echo off\r\n' +
     'call "' + ADK_DANDI + '"\r\n' +
-    'powershell -NoProfile -ExecutionPolicy Bypass -File "' + script + '" -Out "' + isoDir + '" > "' + logFile + '" 2>&1\r\n');
+    'powershell -NoProfile -ExecutionPolicy Bypass -File "' + script + '" -Out "' + isoDir + '"' + drvArg + ' > "' + logFile + '" 2>&1\r\n');
   var code = await runCode('cmd', ['/c', bat]);
   try { fs.rmSync(bat, { force: true }); } catch (e) { /* ignore */ }
   if (code === 0) return { built: true };
