@@ -1,0 +1,43 @@
+#!/bin/bash
+# Aristocrat Linux — сборка спасательного live-образа через Debian live-build.
+# Запускать на Debian/Ubuntu от root (нужен для debootstrap/монтирования).
+#   sudo boot/linux/build-iso.sh [рабочая_папка]
+# Результат: Aristocrat_Linux.iso в текущей папке.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "$0")" && pwd)"
+OVERLAY="$HERE/overlay"
+WORK="${1:-$PWD/_lbwork}"
+OUT="${OUT:-$PWD/Aristocrat_Linux.iso}"
+
+command -v lb >/dev/null 2>&1 || { echo "Нет live-build (apt-get install live-build)"; exit 1; }
+
+rm -rf "$WORK"
+mkdir -p "$WORK"
+cd "$WORK"
+
+# Базовая конфигурация образа
+lb config \
+  --distribution bookworm \
+  --architectures amd64 \
+  --binary-images iso-hybrid \
+  --debian-installer none \
+  --apt-indices false \
+  --memtest none \
+  --archive-areas "main contrib non-free non-free-firmware" \
+  --bootappend-live "boot=live components quiet splash username=user hostname=aristocrat" \
+  --iso-application "Aristocrat Linux" \
+  --iso-publisher "Aristocrat TEAM" \
+  --iso-volume "ARISTOLINUX"
+
+# Наши пакеты, файлы, хуки, loopback.cfg
+cp -a "$OVERLAY/." config/
+
+# Сборка
+lb build
+
+iso="$(ls -1 *.iso | head -n1)"
+[ -n "$iso" ] || { echo "ISO не собран"; exit 1; }
+mv -f "$iso" "$OUT"
+echo "Готово: $OUT"
+ls -la "$OUT"

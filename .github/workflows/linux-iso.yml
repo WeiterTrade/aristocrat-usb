@@ -1,0 +1,50 @@
+name: Linux-среда (образ Aristocrat Linux)
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'boot/linux/**'
+      - '.github/workflows/linux-iso.yml'
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  iso:
+    name: Сборка live-образа
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Инструменты live-build
+        run: sudo apt-get update && sudo apt-get install -y live-build debootstrap xorriso
+
+      - name: Собрать Aristocrat_Linux.iso
+        run: |
+          set -e
+          sudo OUT="$PWD/Aristocrat_Linux.iso" boot/linux/build-iso.sh "$PWD/_lbwork"
+          ls -la Aristocrat_Linux.iso
+          sha256sum Aristocrat_Linux.iso | tee Aristocrat_Linux.iso.sha256
+
+      - name: Артефакт — образ
+        uses: actions/upload-artifact@v4
+        with:
+          name: aristocrat-linux-iso
+          path: |
+            Aristocrat_Linux.iso
+            Aristocrat_Linux.iso.sha256
+          if-no-files-found: error
+
+      - name: Публикация в релиз linux-latest
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: linux-latest
+          name: Aristocrat Linux (последний образ)
+          prerelease: true
+          files: |
+            Aristocrat_Linux.iso
+            Aristocrat_Linux.iso.sha256

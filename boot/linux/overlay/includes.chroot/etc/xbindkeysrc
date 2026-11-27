@@ -1,0 +1,7 @@
+# Print Screen -> снимок экрана на флешку
+"/usr/local/bin/aristo-screenshot"
+  Print
+
+# Ctrl+Print -> то же самое (на некоторых ноутбуках Print только с Fn)
+"/usr/local/bin/aristo-screenshot"
+  control + Print

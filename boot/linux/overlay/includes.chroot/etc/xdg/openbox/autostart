@@ -1,0 +1,7 @@
+# Aristocrat Linux — автозапуск рабочего стола Openbox
+feh --bg-fill /usr/share/backgrounds/aristocrat.png &
+xbindkeys &
+(nm-applet &) 2>/dev/null
+# Файловый менеджер: рабочий стол + окно
+pcmanfm --desktop &
+pcmanfm &

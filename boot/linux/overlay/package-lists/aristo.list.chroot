@@ -1,0 +1,40 @@
+# Aristocrat Linux — спасательная среда (пакеты в образ)
+# Графика (минимум): X + Openbox + файловый менеджер
+xserver-xorg
+xserver-xorg-video-all
+xserver-xorg-input-all
+xinit
+openbox
+obconf
+lightdm
+lightdm-gtk-greeter
+pcmanfm
+lxterminal
+xbindkeys
+scrot
+feh
+libnotify-bin
+# Сеть
+network-manager
+network-manager-gnome
+# Диски и файловые системы
+ntfs-3g
+exfatprogs
+dosfstools
+e2fsprogs
+udisks2
+gvfs
+gvfs-backends
+# Восстановление и диагностика
+testdisk
+gddrescue
+gpart
+gparted
+smartmontools
+hdparm
+rsync
+# Мелочи
+less
+nano
+sudo
+ca-certificates

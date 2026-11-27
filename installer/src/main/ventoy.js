@@ -273,6 +273,19 @@ async function installWin(opts, payloadDir, say) {
   copyPayload(dataRoot, payloadDir, opts);
 
   let note = '';
+
+  if (opts.linux) {
+    say(48, 'Скачиваю образ Linux-среды (однократно, ~500–900 МБ)...');
+    try {
+      const isoDir = path.join(dataRoot, 'ISO');
+      fs.mkdirSync(isoDir, { recursive: true });
+      const dst = path.join(isoDir, 'Aristocrat_Linux.iso');
+      await httpsDownload('https://github.com/WeiterTrade/aristocrat-usb/releases/download/linux-latest/Aristocrat_Linux.iso', dst);
+      note += ' Linux-среда скачана.';
+    } catch (e) {
+      note += ' Linux-среду скачать не удалось (' + (e.message || e) + ') — образ ещё собирается в CI либо нет сети; положите .iso в папку ISO вручную.';
+    }
+  }
   if (opts.winpe) {
     say(55, 'Готовлю спасательную среду WinPE — при первом разе поставится ADK...');
     const mediaTmp = path.join(os.tmpdir(), 'arist-winpe-media-' + Date.now());

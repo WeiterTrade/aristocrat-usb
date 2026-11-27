@@ -1,0 +1,39 @@
+#!/bin/bash
+# Aristocrat Linux — записать файл на флешку (нужен root; вызывается через sudo).
+# Ищем раздел данных (метка ARISTDATA), при необходимости монтируем и временно
+# переводим в режим записи. Запасной вариант — загрузочный раздел (ARISTEFI).
+set -u
+
+src="${1:-}"
+[ -f "$src" ] || exit 1
+
+save_one() {
+  local label="$1" sub="$2" dev mnt ro=""
+  dev="$(blkid -L "$label" 2>/dev/null)"
+  [ -n "$dev" ] || return 1
+  mnt="$(findmnt -n -o TARGET "$dev" 2>/dev/null | head -n1)"
+  if [ -z "$mnt" ]; then
+    mnt="/run/aristo-$label"
+    mkdir -p "$mnt" 2>/dev/null
+    mount "$dev" "$mnt" 2>/dev/null || return 1
+  fi
+  if findmnt -n -o OPTIONS "$mnt" 2>/dev/null | grep -qw ro; then
+    mount -o remount,rw "$mnt" 2>/dev/null && ro="$mnt"
+  fi
+  local d="$mnt/$sub"
+  if ! mkdir -p "$d" 2>/dev/null; then
+    [ -n "$ro" ] && mount -o remount,ro "$ro" 2>/dev/null
+    return 1
+  fi
+  local out="$d/$(basename "$src")"
+  if cp "$src" "$out" 2>/dev/null; then
+    sync
+    [ -n "$ro" ] && mount -o remount,ro "$ro" 2>/dev/null
+    echo "$out"
+    return 0
+  fi
+  [ -n "$ro" ] && mount -o remount,ro "$ro" 2>/dev/null
+  return 1
+}
+
+save_one ARISTDATA "RESCUE/screenshots" || save_one ARISTEFI "screenshots"

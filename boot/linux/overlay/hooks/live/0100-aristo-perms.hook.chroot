@@ -1,0 +1,8 @@
+#!/bin/sh
+# Права на наши файлы внутри образа
+set -e
+chmod 0755 /usr/local/bin/aristo-screenshot /usr/local/bin/aristo-save-usb
+chown root:root /etc/sudoers.d/aristo
+chmod 0440 /etc/sudoers.d/aristo
+# Openbox-сессия должна быть доступна lightdm
+update-alternatives --install /usr/bin/x-session-manager x-session-manager /usr/bin/openbox-session 50 || true
