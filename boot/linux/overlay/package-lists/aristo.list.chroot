@@ -38,6 +38,3 @@ less
 nano
 sudo
 ca-certificates
-# Загрузчик BIOS-части iso-hybrid (live-build копирует из образа)
-isolinux
-syslinux-common

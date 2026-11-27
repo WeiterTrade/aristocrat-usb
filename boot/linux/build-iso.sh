@@ -25,6 +25,7 @@ lb config \
   --firmware-binary false \
   --architectures amd64 \
   --binary-images iso-hybrid \
+  --bootloaders grub-pc,grub-efi \
   --debian-installer false \
   --apt-indices false \
   --memtest none \
