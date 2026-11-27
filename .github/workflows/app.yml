@@ -19,7 +19,7 @@ jobs:
           - os: windows-latest
             script: dist:win
             glob: "installer/dist/*.exe"
-          - os: ubuntu-latest
+          - os: ubuntu-22.04
             script: dist:linux
             glob: |
               installer/dist/*.AppImage
