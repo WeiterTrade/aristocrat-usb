@@ -1,4 +1,4 @@
-<#
+﻿<#
   Aristocrat USB — сборка спасательной среды WinPE.
 
   Делает Aristocrat_WinPE.iso: WinPE с нужными компонентами (HTA/скрипты/WMI/
