@@ -25,7 +25,7 @@ lb config \
   --firmware-binary false \
   --architectures amd64 \
   --binary-images iso-hybrid \
-  --debian-installer none \
+  --debian-installer false \
   --apt-indices false \
   --memtest none \
   --archive-areas "main contrib non-free non-free-firmware" \
