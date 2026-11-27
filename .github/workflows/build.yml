@@ -1,0 +1,86 @@
+name: Сборка Aristocrat USB
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Забрать код
+        uses: actions/checkout@v4
+
+      - name: Проверить конфиг и скрипты
+        run: |
+          set -e
+          echo "::group::ventoy.json"
+          jq empty boot/ventoy/ventoy.json && echo "ventoy.json: валидный JSON"
+          echo "::endgroup::"
+
+          echo "::group::bash -n"
+          bash -n build/build-usb.sh && echo "build-usb.sh: синтаксис ок"
+          echo "::endgroup::"
+
+          echo "::group::shellcheck"
+          if command -v shellcheck >/dev/null; then
+            shellcheck -S warning build/build-usb.sh || true
+          fi
+          echo "::endgroup::"
+
+          echo "::group::PowerShell"
+          if command -v pwsh >/dev/null; then
+            pwsh -NoProfile -Command '$e=$null; [void][System.Management.Automation.Language.Parser]::ParseFile("build/build-usb.ps1",[ref]$null,[ref]$e); if($e){$e|%{Write-Host $_.Message}; exit 1} else {Write-Host "build-usb.ps1: синтаксис ок"}'
+          fi
+          echo "::endgroup::"
+
+      - name: Собрать payload флешки
+        run: |
+          set -e
+          OUT=dist/aristocrat-usb
+          mkdir -p "$OUT/ventoy" "$OUT/ISO" "$OUT/RESCUE" "$OUT/TOOLS"
+
+          # меню и тема
+          cp boot/ventoy/ventoy.json "$OUT/ventoy/ventoy.json"
+          cp -r boot/ventoy/theme "$OUT/ventoy/theme"
+
+          # скрипт-реаниматор: рабочая копия в кодировке CP866 с переводом
+          # строк CRLF (консоль Windows)
+          iconv -f UTF-8 -t CP866//TRANSLIT rescue/scripts/reanimator.bat | sed 's/$/\r/' > "$OUT/TOOLS/reanimator.bat"
+          iconv -f UTF-8 -t CP866//TRANSLIT rescue/scripts/README.txt     | sed 's/$/\r/' > "$OUT/TOOLS/README.txt"
+
+          # пустые папки с пометкой, чтобы попали в архив
+          echo "Сюда кладите образы ОС (WinPE, SystemRescue, Windows, Ubuntu)." > "$OUT/ISO/_положите_образы_сюда.txt"
+          echo "Сюда мастер сохраняет спасённые файлы." > "$OUT/RESCUE/_спасённые_файлы.txt"
+
+          cp README.md "$OUT/ARISTOCRAT_USB.md"
+
+          echo "Содержимое payload:"
+          find "$OUT" -type f | sort
+
+      - name: Проверить, что все части темы на месте
+        run: |
+          set -e
+          need="background.png theme.txt select_c.png icons/rescue.png"
+          for f in $need; do
+            test -f "dist/aristocrat-usb/ventoy/theme/$f" || { echo "НЕТ файла темы: $f"; exit 1; }
+          done
+          echo "Тема укомплектована."
+
+      - name: Артефакт — payload флешки
+        uses: actions/upload-artifact@v4
+        with:
+          name: aristocrat-usb-payload
+          path: dist/aristocrat-usb/**
+          if-no-files-found: error
+
+      - name: Артефакт — только скрипты спасения
+        uses: actions/upload-artifact@v4
+        with:
+          name: rescue-scripts
+          path: |
+            dist/aristocrat-usb/TOOLS/reanimator.bat
+            dist/aristocrat-usb/TOOLS/README.txt
+          if-no-files-found: error
