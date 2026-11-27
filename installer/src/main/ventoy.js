@@ -174,7 +174,7 @@ async function partition(diskNumber, esp, data) {
     'attributes disk clear readonly\r\n' +
     'online disk noerr\r\n' +
     'clean\r\n' +
-    'create partition primary size=1024\r\n' +
+    'create partition primary size=2560\r\n' +
     'format fs=fat32 quick label=ARISTEFI\r\n' +
     'active\r\n' +
     'assign letter=' + esp + '\r\n' +
@@ -189,6 +189,32 @@ async function partition(diskNumber, esp, data) {
   try { fs.writeFileSync(log, 'Команды:\r\n' + script + '\r\n--- Вывод diskpart ---\r\n' + r.out, 'utf8'); } catch (e) { /* ignore */ }
   try { fs.rmSync(sp, { force: true }); } catch (e) { /* ignore */ }
   return { out: r.out, log: log };
+}
+
+// Раскладываем собранную среду WinPE на загрузочный FAT32-раздел так, чтобы
+// диспетчер загрузки Windows (bootmgfw.efi) лежал рядом со своим BCD и GRUB мог
+// передать ему управление через chainloader. Папку \EFI\Boot НЕ трогаем — там
+// наш загрузчик GRUB (BOOTX64.EFI).
+function deployWinpeToEsp(espRoot, mediaDir) {
+  for (const e of fs.readdirSync(mediaDir, { withFileTypes: true })) {
+    const src = path.join(mediaDir, e.name);
+    if (e.name.toLowerCase() === 'efi') {
+      for (const sub of fs.readdirSync(src, { withFileTypes: true })) {
+        if (sub.name.toLowerCase() === 'boot') continue; // наш GRUB — не перезаписывать
+        fs.cpSync(path.join(src, sub.name), path.join(espRoot, 'EFI', sub.name), { recursive: true });
+      }
+    } else {
+      fs.cpSync(src, path.join(espRoot, e.name), { recursive: true });
+    }
+  }
+  // UEFI-диспетчер загрузки Windows — из \EFI\Boot\bootx64.efi кладём в
+  // \EFI\Microsoft\Boot\bootmgfw.efi (рядом с BCD) для chainloader.
+  const srcMgr = path.join(mediaDir, 'EFI', 'Boot', 'bootx64.efi');
+  if (fs.existsSync(srcMgr)) {
+    const dstDir = path.join(espRoot, 'EFI', 'Microsoft', 'Boot');
+    fs.mkdirSync(dstDir, { recursive: true });
+    fs.copyFileSync(srcMgr, path.join(dstDir, 'bootmgfw.efi'));
+  }
 }
 
 function copyPayload(root, payloadDir, opts) {
@@ -209,7 +235,7 @@ async function finalizeFlashWin(root, dataLetter, label, esp) {
     fs.writeFileSync(path.join(root, 'autorun.inf'), '[autorun]\r\nicon=aristocrat.ico\r\nlabel=Aristocrat USB\r\n', 'latin1');
   } catch (e) { /* ignore */ }
   // прячем служебное (видимы только ISO/RESCUE/TOOLS)
-  for (const h of ['boot', 'AristocratPE', 'autorun.inf', 'aristocrat.ico', 'aristocrat_log.txt', 'aristocrat-install.log', 'aristocrat-winpe-build.log']) {
+  for (const h of ['.aristocrat-data', 'autorun.inf', 'aristocrat.ico', 'aristocrat_log.txt', 'aristocrat-install.log', 'aristocrat-winpe-build.log']) {
     const p = path.join(root, h);
     if (fs.existsSync(p)) { try { await runCode('attrib', ['+h', '+s', p]); } catch (e) { /* ignore */ } }
   }
@@ -249,9 +275,17 @@ async function installWin(opts, payloadDir, say) {
   let note = '';
   if (opts.winpe) {
     say(55, 'Готовлю спасательную среду WinPE — при первом разе поставится ADK...');
+    const mediaTmp = path.join(os.tmpdir(), 'arist-winpe-media-' + Date.now());
     const logFile = path.join(dataRoot, 'aristocrat-winpe-build.log');
-    const r = await buildWinpeMedia(path.join(dataRoot, 'AristocratPE'), logFile, say);
-    note = r.built ? ' Среда «Спасение» собрана.' : ' Среда НЕ собрана: ' + r.reason;
+    const r = await buildWinpeMedia(mediaTmp, logFile, say);
+    if (r.built) {
+      say(88, 'Размещаю спасательную среду на загрузочном разделе...');
+      deployWinpeToEsp(espRoot, mediaTmp);
+      try { fs.rmSync(mediaTmp, { recursive: true, force: true }); } catch (e) { /* ignore */ }
+      note = ' Среда «Спасение» собрана.';
+    } else {
+      note = ' Среда НЕ собрана: ' + r.reason;
+    }
   }
 
   say(95, 'Завершаю: имя, иконка, скрытие служебного...');

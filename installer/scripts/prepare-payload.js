@@ -42,6 +42,10 @@ copy(path.join(root, 'rescue', 'wizard', 'wizard.hta'), path.join(out, 'TOOLS', 
 // Иконка флешки (для autorun.inf)
 copy(path.join(__dirname, '..', 'build', 'icon.ico'), path.join(out, 'aristocrat.ico'));
 
+// ASCII-метка раздела данных — по ней загрузчик GRUB находит флешку, чтобы
+// подхватывать образы из папки ISO (буквы дисков в GRUB нет).
+fs.writeFileSync(path.join(out, '.aristocrat-data'), 'Aristocrat USB data partition\r\n', 'latin1');
+
 // Пометки в папках (UTF-8 с BOM)
 writeTxt(path.join(out, 'ISO', 'положите_образы_сюда.txt'),
   'Сюда кладите образы ОС: WinPE, SystemRescue, Windows, Ubuntu.\r\nОни сами появятся в загрузочном меню.\r\n');
