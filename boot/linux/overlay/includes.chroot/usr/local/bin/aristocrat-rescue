@@ -1,0 +1,311 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# Aristocrat USB — спасательная среда Linux (единое приложение, полный экран).
+# Дизайн под макеты: тёмный фон, бирюзовый акцент, карточки.
+# Кнопки: спасение файлов, восстановление удалённых, диагностика дисков,
+# файловый менеджер, снимок экрана, перезагрузка.
+import os, subprocess, shutil, datetime, threading
+
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk, GLib
+
+ACCENT = "#2dd4bf"
+BG = "#0e141c"
+CARD = "#16202c"
+CARD2 = "#1b2734"
+FG = "#eef2f5"
+MUTED = "#8aa0b0"
+
+CSS = ("""
+window { background-color: %(bg)s; }
+.brand { color: %(accent)s; font-weight: 800; font-size: 22px; }
+.brandsub { color: %(muted)s; font-size: 14px; }
+.h1 { color: %(fg)s; font-weight: 800; font-size: 26px; }
+.sub { color: %(muted)s; font-size: 14px; }
+.card { background-color: %(card)s; border-radius: 14px; }
+.card:hover { background-color: %(card2)s; }
+.tile { background-color: %(card)s; border-radius: 16px; padding: 18px; }
+.tile:hover { background-color: %(card2)s; }
+.tiletitle { color: %(fg)s; font-weight: 700; font-size: 17px; }
+.tiledesc { color: %(muted)s; font-size: 13px; }
+.icon { font-size: 30px; }
+.top { background-color: #0b1016; }
+textview, textview text { background-color: %(card)s; color: %(fg)s; font-family: monospace; font-size: 13px; }
+button.flat { background: none; border: none; color: %(muted)s; }
+button.flat:hover { color: %(fg)s; }
+""" % {"bg": BG, "accent": ACCENT, "card": CARD, "card2": CARD2, "fg": FG, "muted": MUTED})
+
+
+def sh(cmd):
+    try:
+        return subprocess.check_output(cmd, shell=True, stderr=subprocess.STDOUT, text=True, timeout=60)
+    except Exception as e:
+        return "Ошибка: %s" % e
+
+
+def run_detached(args):
+    try:
+        subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        pass
+
+
+def find_usb_root():
+    """Корень раздела данных флешки (метка ARISTDATA) — по метке тома."""
+    try:
+        dev = subprocess.check_output(["blkid", "-L", "ARISTDATA"], text=True).strip()
+        if dev:
+            mnt = subprocess.check_output(["findmnt", "-n", "-o", "TARGET", dev], text=True).strip().splitlines()
+            if mnt:
+                return mnt[0]
+            # смонтировать
+            target = "/run/aristo-usb"
+            os.makedirs(target, exist_ok=True)
+            subprocess.call(["sudo", "mount", dev, target])
+            return target
+    except Exception:
+        pass
+    # запасной вариант — поиск по метке в /dev/disk/by-label
+    p = "/dev/disk/by-label/ARISTDATA"
+    if os.path.exists(p):
+        return "/media"
+    return None
+
+
+class App(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Aristocrat USB — спасательная среда")
+        self.set_default_size(1280, 800)
+        self.fullscreen()
+        self.connect("destroy", Gtk.main_quit)
+
+        prov = Gtk.CssProvider()
+        prov.load_from_data(CSS.encode("utf-8"))
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.add(root)
+        root.pack_start(self.build_top(), False, False, 0)
+
+        self.stack = Gtk.Stack()
+        self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        root.pack_start(self.stack, True, True, 0)
+        self.stack.add_named(self.build_home(), "home")
+        self.stack.add_named(self.build_diag(), "diag")
+        self.stack.set_visible_child_name("home")
+
+    # ---------- верхняя панель ----------
+    def build_top(self):
+        top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        top.get_style_context().add_class("top")
+        top.set_border_width(14)
+        brand = Gtk.Label()
+        brand.set_markup('<span class="brand">ARISTOCRAT USB</span>')
+        brand.get_style_context().add_class("brand")
+        sub = Gtk.Label(label="· спасательная среда (Linux)")
+        sub.get_style_context().add_class("brandsub")
+        top.pack_start(brand, False, False, 0)
+        top.pack_start(sub, False, False, 0)
+
+        right = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        top.pack_end(right, False, False, 0)
+        for label, cb in [("Снимок экрана", self.on_screenshot),
+                          ("Файловый менеджер", self.on_files),
+                          ("Перезагрузка", self.on_reboot),
+                          ("Выключить", self.on_poweroff)]:
+            b = Gtk.Button(label=label)
+            b.get_style_context().add_class("flat")
+            b.connect("clicked", cb)
+            right.pack_start(b, False, False, 0)
+        return top
+
+    # ---------- главный экран ----------
+    def build_home(self):
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        outer.set_border_width(28)
+        h1 = Gtk.Label(xalign=0)
+        h1.set_text("Что будем делать?")
+        h1.get_style_context().add_class("h1")
+        sub = Gtk.Label(xalign=0)
+        sub.set_text("Диск не изменяется без вашего действия. Сначала спасаем файлы на флешку или внешний диск.")
+        sub.get_style_context().add_class("sub")
+        outer.pack_start(h1, False, False, 0)
+        outer.pack_start(sub, False, False, 6)
+
+        grid = Gtk.FlowBox()
+        grid.set_valign(Gtk.Align.START)
+        grid.set_max_children_per_line(2)
+        grid.set_min_children_per_line(2)
+        grid.set_selection_mode(Gtk.SelectionMode.NONE)
+        grid.set_row_spacing(16)
+        grid.set_column_spacing(16)
+        grid.set_margin_top(18)
+
+        tiles = [
+            ("📁", "Спасти файлы", "Скопировать документы, фото, видео с больного диска на флешку.", self.on_rescue),
+            ("♻", "Восстановить удалённые", "Поиск удалённых файлов по сигнатурам (PhotoRec).", self.on_photorec),
+            ("🔍", "Диагностика дисков", "Список дисков, разделов и здоровье (SMART).", self.on_diag),
+            ("🗂", "Файловый менеджер", "Две панели, копирование мышкой. Диск открыт для чтения.", self.on_files),
+        ]
+        for icon, title, desc, cb in tiles:
+            grid.add(self.make_tile(icon, title, desc, cb))
+        outer.pack_start(grid, True, True, 0)
+        return outer
+
+    def make_tile(self, icon, title, desc, cb):
+        ev = Gtk.EventBox()
+        ev.get_style_context().add_class("tile")
+        ev.connect("button-press-event", lambda w, e: cb(w))
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        ic = Gtk.Label(label=icon)
+        ic.get_style_context().add_class("icon")
+        box.pack_start(ic, False, False, 0)
+        txt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        t = Gtk.Label(xalign=0, label=title)
+        t.get_style_context().add_class("tiletitle")
+        d = Gtk.Label(xalign=0, label=desc)
+        d.get_style_context().add_class("tiledesc")
+        d.set_line_wrap(True)
+        txt.pack_start(t, False, False, 0)
+        txt.pack_start(d, False, False, 0)
+        box.pack_start(txt, True, True, 0)
+        ev.add(box)
+        ev.set_size_request(520, 96)
+        return ev
+
+    # ---------- диагностика ----------
+    def build_diag(self):
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        outer.set_border_width(28)
+        bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        back = Gtk.Button(label="← Назад")
+        back.get_style_context().add_class("flat")
+        back.connect("clicked", lambda w: self.stack.set_visible_child_name("home"))
+        refresh = Gtk.Button(label="Обновить")
+        refresh.get_style_context().add_class("flat")
+        refresh.connect("clicked", lambda w: self.load_diag())
+        bar.pack_start(back, False, False, 0)
+        bar.pack_end(refresh, False, False, 0)
+        outer.pack_start(bar, False, False, 0)
+
+        sc = Gtk.ScrolledWindow()
+        self.diag_view = Gtk.TextView()
+        self.diag_view.set_editable(False)
+        self.diag_view.set_monospace(True)
+        sc.add(self.diag_view)
+        outer.pack_start(sc, True, True, 10)
+        return outer
+
+    def load_diag(self):
+        self.set_diag_text("Собираю данные о дисках...\n")
+        def work():
+            out = []
+            out.append("=== Диски и разделы ===")
+            out.append(sh("lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINT,MODEL"))
+            out.append("\n=== Здоровье дисков (SMART) ===")
+            disks = sh("lsblk -dn -o NAME,TYPE | awk '$2==\"disk\"{print $1}'").split()
+            for d in disks:
+                out.append("\n--- /dev/%s ---" % d)
+                out.append(sh("sudo smartctl -H -A /dev/%s 2>&1 | head -40" % d))
+            text = "\n".join(out)
+            GLib.idle_add(self.set_diag_text, text)
+        threading.Thread(target=work, daemon=True).start()
+
+    def set_diag_text(self, text):
+        self.diag_view.get_buffer().set_text(text)
+        return False
+
+    # ---------- действия ----------
+    def on_diag(self, *_):
+        self.stack.set_visible_child_name("diag")
+        self.load_diag()
+
+    def on_files(self, *_):
+        fm = shutil.which("pcmanfm") or shutil.which("thunar") or shutil.which("nautilus")
+        if fm:
+            run_detached([fm])
+        else:
+            self.info("Файловый менеджер не найден.")
+
+    def on_rescue(self, *_):
+        usb = find_usb_root()
+        dest = (usb + "/RESCUE") if usb else os.path.expanduser("~")
+        try:
+            os.makedirs(dest, exist_ok=True)
+        except Exception:
+            pass
+        fm = shutil.which("pcmanfm") or shutil.which("thunar")
+        if fm:
+            run_detached([fm, dest])
+        self.info("Откройте диск с данными и перетащите нужные папки в:\n%s\n\nБитые файлы пропускайте." % dest)
+
+    def on_photorec(self, *_):
+        term = shutil.which("lxterminal") or shutil.which("xterm")
+        pr = shutil.which("photorec")
+        if not pr:
+            self.info("PhotoRec не установлен.")
+            return
+        usb = find_usb_root()
+        dest = (usb + "/RESCUE/recovered") if usb else os.path.expanduser("~/recovered")
+        try:
+            os.makedirs(dest, exist_ok=True)
+        except Exception:
+            pass
+        self.info("Запускаю PhotoRec в терминале.\nВыберите диск, тип таблицы, и папку назначения:\n%s\n\nСохраняйте ТОЛЬКО на флешку/внешний диск, не на исходный." % dest)
+        if term:
+            if "lxterminal" in term:
+                run_detached([term, "-e", "sudo photorec"])
+            else:
+                run_detached([term, "-e", "sudo", "photorec"])
+
+    def on_screenshot(self, *_):
+        usb = find_usb_root()
+        d = (usb + "/RESCUE/screenshots") if usb else os.path.expanduser("~/aristo-screenshots")
+        try:
+            os.makedirs(d, exist_ok=True)
+        except Exception:
+            pass
+        ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        out = "%s/shot-%s.png" % (d, ts)
+        tool = shutil.which("scrot") or shutil.which("import")
+        ok = False
+        if tool and "scrot" in tool:
+            ok = subprocess.call(["scrot", "-o", out]) == 0
+        elif tool:
+            ok = subprocess.call(["import", "-window", "root", out]) == 0
+        subprocess.call(["sync"])
+        self.info(("Скриншот сохранён:\n" + out) if ok and os.path.exists(out) else "Не удалось сделать снимок.")
+
+    def on_reboot(self, *_):
+        if self.confirm("Перезагрузить и вернуться в загрузочное меню?"):
+            run_detached(["sudo", "reboot"])
+
+    def on_poweroff(self, *_):
+        if self.confirm("Выключить компьютер?"):
+            run_detached(["sudo", "poweroff"])
+
+    # ---------- утилиты UI ----------
+    def info(self, msg):
+        d = Gtk.MessageDialog(transient_for=self, modal=True,
+                              buttons=Gtk.ButtonsType.OK, text="Aristocrat USB")
+        d.format_secondary_text(msg)
+        d.run(); d.destroy()
+
+    def confirm(self, msg):
+        d = Gtk.MessageDialog(transient_for=self, modal=True,
+                              buttons=Gtk.ButtonsType.OK_CANCEL, text="Aristocrat USB")
+        d.format_secondary_text(msg)
+        r = d.run(); d.destroy()
+        return r == Gtk.ResponseType.OK
+
+
+def main():
+    win = App()
+    win.show_all()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

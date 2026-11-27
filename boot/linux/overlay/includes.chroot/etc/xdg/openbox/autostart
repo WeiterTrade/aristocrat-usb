@@ -1,7 +1,6 @@
-# Aristocrat Linux — автозапуск рабочего стола Openbox
+# Aristocrat Linux — автозапуск единого приложения спасения
 feh --bg-fill /usr/share/backgrounds/aristocrat.png &
 xbindkeys &
 (nm-applet &) 2>/dev/null
-# Файловый менеджер: рабочий стол + окно
-pcmanfm --desktop &
-pcmanfm &
+# Единое приложение (полный экран). Если упадёт — откроем файловый менеджер.
+( /usr/local/bin/aristocrat-rescue || pcmanfm ) &
