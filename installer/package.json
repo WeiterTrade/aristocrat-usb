@@ -12,8 +12,7 @@
   "main": "src/main/main.js",
   "scripts": {
     "prepare-payload": "node scripts/prepare-payload.js",
-    "fetch-ventoy": "node scripts/fetch-ventoy.js",
-    "prep": "npm run prepare-payload && npm run fetch-ventoy",
+    "prep": "npm run prepare-payload",
     "start": "npm run prep && electron .",
     "dist": "npm run prep && electron-builder --publish never",
     "dist:win": "npm run prep && electron-builder --win --publish never",
@@ -42,12 +41,12 @@
         "to": "payload"
       },
       {
-        "from": "resources/ventoy",
-        "to": "ventoy"
-      },
-      {
         "from": "resources/winpe",
         "to": "winpe"
+      },
+      {
+        "from": "resources/grub",
+        "to": "grub"
       }
     ],
     "win": {

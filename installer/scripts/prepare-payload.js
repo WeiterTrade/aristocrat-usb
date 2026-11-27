@@ -28,14 +28,9 @@ function copyTxt(src, dst) {
 }
 
 rmrf(out);
-mkdir(path.join(out, 'ventoy'));
 mkdir(path.join(out, 'ISO'));
 mkdir(path.join(out, 'RESCUE'));
 mkdir(path.join(out, 'TOOLS', 'wizard'));
-
-// Меню и тема Ventoy
-copy(path.join(root, 'boot', 'ventoy', 'ventoy.json'), path.join(out, 'ventoy', 'ventoy.json'));
-copy(path.join(root, 'boot', 'ventoy', 'theme'), path.join(out, 'ventoy', 'theme'));
 
 // Скрипт-реаниматор (CP866) и инструкция (UTF-8 для Блокнота)
 copyCp866(path.join(root, 'rescue', 'scripts', 'reanimator.bat'), path.join(out, 'TOOLS', 'reanimator.bat'));

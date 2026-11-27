@@ -1,5 +1,5 @@
-// Поиск флешек и нативная установка Ventoy из вшитых в приложение файлов.
-// Ventoy ставится своим консольным режимом (без окна и без скачивания).
+// Разметка флешки и раскладка собственного загрузчика GRUB (без Ventoy).
+// Windows: GPT (EFI FAT32 + данные exFAT), GRUB для UEFI, WinPE через wimboot.
 
 const os = require('os');
 const fs = require('fs');
@@ -8,113 +8,14 @@ const https = require('https');
 const { app } = require('electron');
 const { execFile, spawn } = require('child_process');
 
-// Ссылки Microsoft на установщики Windows ADK и дополнения WinPE (fwlink).
-// Если ссылка перестанет работать, установщик подскажет открыть aka.ms/adk.
-const ADK_URL = 'https://go.microsoft.com/fwlink/?linkid=2289980';
-const ADK_WINPE_URL = 'https://go.microsoft.com/fwlink/?linkid=2289981';
-
-function httpsDownload(url, dest) {
-  return new Promise((resolve, reject) => {
-    https.get(url, { headers: { 'User-Agent': 'aristocrat-usb' } }, (res) => {
-      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-        res.resume();
-        return resolve(httpsDownload(res.headers.location, dest));
-      }
-      if (res.statusCode !== 200) { res.resume(); return reject(new Error('HTTP ' + res.statusCode)); }
-      const file = fs.createWriteStream(dest);
-      res.pipe(file);
-      file.on('finish', () => file.close(() => resolve(dest)));
-      file.on('error', reject);
-    }).on('error', reject);
-  });
-}
-
-function ventoyDir() {
-  return app.isPackaged
-    ? path.join(process.resourcesPath, 'ventoy')
-    : path.join(__dirname, '..', '..', 'resources', 'ventoy');
-}
-
-function winpeDir() {
-  return app.isPackaged
-    ? path.join(process.resourcesPath, 'winpe')
-    : path.join(__dirname, '..', '..', 'resources', 'winpe');
-}
-
-var ADK_ROOT = 'C:\\Program Files (x86)\\Windows Kits\\10\\Assessment and Deployment Kit';
-var ADK_DANDI = ADK_ROOT + '\\Deployment Tools\\DandISetEnv.bat';            // ставится с ADK
-var ADK_COPYPE = ADK_ROOT + '\\Windows Preinstallation Environment\\copype.cmd'; // ставится с дополнением WinPE
-
-// Скачать и тихо доставить то из (ADK / дополнение WinPE), чего не хватает.
-async function ensureAdk(say) {
-  var needAdk = !fs.existsSync(ADK_DANDI);
-  var needPe = !fs.existsSync(ADK_COPYPE);
-  if (!needAdk && !needPe) return { ok: true };
-  var work = fs.mkdtempSync(path.join(os.tmpdir(), 'adk-'));
-
-  if (needAdk) {
-    say(90, 'Скачиваю установщик Windows ADK...');
-    var adk = path.join(work, 'adksetup.exe');
-    try { await httpsDownload(ADK_URL, adk); }
-    catch (e) { return { ok: false, reason: 'не удалось скачать ADK (откройте aka.ms/adk вручную).' }; }
-    say(92, 'Устанавливаю Windows ADK (это надолго)...');
-    var c1 = await runCode(adk, ['/quiet', '/norestart', '/features', 'OptionId.DeploymentTools']);
-    if (c1 !== 0 && c1 !== 3010) return { ok: false, reason: 'установка ADK не удалась (код ' + c1 + ').' };
-  }
-
-  if (needPe) {
-    say(94, 'Скачиваю дополнение WinPE...');
-    var pe = path.join(work, 'adkwinpesetup.exe');
-    try { await httpsDownload(ADK_WINPE_URL, pe); }
-    catch (e) { return { ok: false, reason: 'не удалось скачать дополнение WinPE (откройте aka.ms/adkwinpeaddons).' }; }
-    say(95, 'Устанавливаю дополнение WinPE (это надолго)...');
-    var c2 = await runCode(pe, ['/quiet', '/norestart', '/features', 'OptionId.WindowsPreinstallationEnvironment']);
-    if (c2 !== 0 && c2 !== 3010) return { ok: false, reason: 'установка дополнения WinPE не удалась (код ' + c2 + ').' };
-  }
-
-  try { fs.rmSync(work, { recursive: true, force: true }); } catch (e) { /* ignore */ }
-  if (!fs.existsSync(ADK_DANDI)) return { ok: false, reason: 'ADK установлен не полностью — перезапустите установщик.' };
-  if (!fs.existsSync(ADK_COPYPE)) return { ok: false, reason: 'дополнение WinPE установлено не полностью — перезапустите установщик.' };
-  return { ok: true };
-}
-
-// Сборка спасательной среды WinPE. Чего не хватает из ADK/WinPE — ставит сам.
-async function buildWinpe(isoDir, say) {
-  var a = await ensureAdk(say);
-  if (!a.ok) return { built: false, reason: a.reason };
-  var script = path.join(winpeDir(), 'build-winpe.ps1');
-  if (!fs.existsSync(script)) return { built: false, reason: 'сборщик WinPE отсутствует.' };
-
-  // Выгружаем драйверы этого компьютера, чтобы в WinPE работали тачпад, диски и сеть.
-  say(96, 'Собираю драйверы этого компьютера для среды...');
-  var drv = path.join(os.tmpdir(), 'arist-drv-' + Date.now());
-  try { fs.mkdirSync(drv, { recursive: true }); } catch (e) { /* ignore */ }
-  try { await runCode('cmd', ['/c', 'dism /online /export-driver /destination:"' + drv + '"']); } catch (e) { /* ignore */ }
-  var drvArg = '';
-  try { if (fs.readdirSync(drv).length > 0) drvArg = ' -Drivers "' + drv + '"'; } catch (e) { /* ignore */ }
-
-  say(97, 'Собираю образ WinPE (несколько минут)...');
-  var logFile = path.join(path.parse(isoDir).root, 'aristocrat-winpe-build.log');
-  var bat = path.join(os.tmpdir(), 'arist-winpe-' + Date.now() + '.bat');
-  fs.writeFileSync(bat,
-    '@echo off\r\n' +
-    'call "' + ADK_DANDI + '"\r\n' +
-    'powershell -NoProfile -ExecutionPolicy Bypass -File "' + script + '" -Out "' + isoDir + '"' + drvArg + ' > "' + logFile + '" 2>&1\r\n');
-  var code = await runCode('cmd', ['/c', bat]);
-  try { fs.rmSync(bat, { force: true }); } catch (e) { /* ignore */ }
-  if (code === 0) return { built: true };
-  return { built: false, reason: 'сборка образа не удалась (код ' + code + '). Лог: ' + logFile };
-}
-
 function run(cmd, args, opts) {
   return new Promise((resolve, reject) => {
-    execFile(cmd, args, Object.assign({ maxBuffer: 1024 * 1024 * 16 }, opts), (err, stdout, stderr) => {
-      if (err) { err.stdout = stdout; err.stderr = stderr; return reject(err); }
+    execFile(cmd, args, Object.assign({ maxBuffer: 1024 * 1024 * 16 }, opts), (err, stdout) => {
+      if (err) { err.stdout = stdout; return reject(err); }
       resolve(String(stdout));
     });
   });
 }
-
 function runCode(cmd, args, opts) {
   return new Promise((resolve) => {
     const p = spawn(cmd, args, Object.assign({ stdio: 'ignore' }, opts));
@@ -122,19 +23,28 @@ function runCode(cmd, args, opts) {
     p.on('close', (code) => resolve(code === null ? -1 : code));
   });
 }
+function httpsDownload(url, dest) {
+  return new Promise((resolve, reject) => {
+    https.get(url, { headers: { 'User-Agent': 'aristocrat-usb' } }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        res.resume(); return resolve(httpsDownload(res.headers.location, dest));
+      }
+      if (res.statusCode !== 200) { res.resume(); return reject(new Error('HTTP ' + res.statusCode)); }
+      const f = fs.createWriteStream(dest);
+      res.pipe(f);
+      f.on('finish', () => f.close(() => resolve(dest)));
+      f.on('error', reject);
+    }).on('error', reject);
+  });
+}
 
-function findFile(dir, name) {
-  if (!fs.existsSync(dir)) return null;
-  const stack = [dir];
-  while (stack.length) {
-    const cur = stack.pop();
-    for (const e of fs.readdirSync(cur, { withFileTypes: true })) {
-      const full = path.join(cur, e.name);
-      if (e.isDirectory()) stack.push(full);
-      else if (e.name.toLowerCase() === name.toLowerCase()) return full;
-    }
-  }
-  return null;
+function grubDir() {
+  return app.isPackaged ? path.join(process.resourcesPath, 'grub')
+                        : path.join(__dirname, '..', '..', 'resources', 'grub');
+}
+function winpeBuilderDir() {
+  return app.isPackaged ? path.join(process.resourcesPath, 'winpe')
+                        : path.join(__dirname, '..', '..', 'resources', 'winpe');
 }
 
 // ------------------------------------------------------------------
@@ -160,10 +70,7 @@ async function listDrives() {
     const res = [];
     for (const d of tree.blockdevices || []) {
       if (d.type === 'disk' && (d.tran === 'usb' || d.rm === true || d.rm === '1')) {
-        res.push({
-          device: `/dev/${d.name}`,
-          display: `/dev/${d.name} — ${d.model ? d.model.trim() : 'USB'} — ${(Number(d.size) / 1e9).toFixed(1)} ГБ`
-        });
+        res.push({ device: `/dev/${d.name}`, display: `/dev/${d.name} — ${d.model ? d.model.trim() : 'USB'} — ${(Number(d.size) / 1e9).toFixed(1)} ГБ` });
       }
     }
     return res;
@@ -172,8 +79,97 @@ async function listDrives() {
 }
 
 // ------------------------------------------------------------------
-// Копирование payload на флешку
+// Windows ADK (для сборки WinPE)
 // ------------------------------------------------------------------
+const ADK_URL = 'https://go.microsoft.com/fwlink/?linkid=2289980';
+const ADK_WINPE_URL = 'https://go.microsoft.com/fwlink/?linkid=2289981';
+const ADK_ROOT = 'C:\\Program Files (x86)\\Windows Kits\\10\\Assessment and Deployment Kit';
+const ADK_DANDI = ADK_ROOT + '\\Deployment Tools\\DandISetEnv.bat';
+const ADK_COPYPE = ADK_ROOT + '\\Windows Preinstallation Environment\\copype.cmd';
+
+async function ensureAdk(say) {
+  const needAdk = !fs.existsSync(ADK_DANDI);
+  const needPe = !fs.existsSync(ADK_COPYPE);
+  if (!needAdk && !needPe) return { ok: true };
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'adk-'));
+  if (needAdk) {
+    say(58, 'Скачиваю установщик Windows ADK...');
+    const adk = path.join(work, 'adksetup.exe');
+    try { await httpsDownload(ADK_URL, adk); } catch (e) { return { ok: false, reason: 'не удалось скачать ADK (aka.ms/adk).' }; }
+    say(60, 'Устанавливаю Windows ADK (это надолго)...');
+    const c1 = await runCode(adk, ['/quiet', '/norestart', '/features', 'OptionId.DeploymentTools']);
+    if (c1 !== 0 && c1 !== 3010) return { ok: false, reason: 'установка ADK не удалась (код ' + c1 + ').' };
+  }
+  if (needPe) {
+    say(62, 'Скачиваю дополнение WinPE...');
+    const pe = path.join(work, 'adkwinpesetup.exe');
+    try { await httpsDownload(ADK_WINPE_URL, pe); } catch (e) { return { ok: false, reason: 'не удалось скачать дополнение WinPE.' }; }
+    say(64, 'Устанавливаю дополнение WinPE (это надолго)...');
+    const c2 = await runCode(pe, ['/quiet', '/norestart', '/features', 'OptionId.WindowsPreinstallationEnvironment']);
+    if (c2 !== 0 && c2 !== 3010) return { ok: false, reason: 'установка дополнения WinPE не удалась (код ' + c2 + ').' };
+  }
+  try { fs.rmSync(work, { recursive: true, force: true }); } catch (e) { /* ignore */ }
+  if (!fs.existsSync(ADK_DANDI) || !fs.existsSync(ADK_COPYPE)) return { ok: false, reason: 'ADK/WinPE установлены не полностью — перезапустите установщик.' };
+  return { ok: true };
+}
+
+// Сборка загрузочных файлов WinPE в mediaDir (через build-winpe.ps1 -MediaOut)
+async function buildWinpeMedia(mediaDir, logFile, say) {
+  const a = await ensureAdk(say);
+  if (!a.ok) return { built: false, reason: a.reason };
+  const script = path.join(winpeBuilderDir(), 'build-winpe.ps1');
+  if (!fs.existsSync(script)) return { built: false, reason: 'сборщик WinPE отсутствует.' };
+
+  say(70, 'Собираю драйверы этого компьютера для среды...');
+  const drv = path.join(os.tmpdir(), 'arist-drv-' + Date.now());
+  try { fs.mkdirSync(drv, { recursive: true }); } catch (e) { /* ignore */ }
+  try { await runCode('cmd', ['/c', 'dism /online /export-driver /destination:"' + drv + '"']); } catch (e) { /* ignore */ }
+  let drvArg = '';
+  try { if (fs.readdirSync(drv).length > 0) drvArg = ' -Drivers "' + drv + '"'; } catch (e) { /* ignore */ }
+
+  say(75, 'Собираю образ WinPE (несколько минут)...');
+  const bat = path.join(os.tmpdir(), 'arist-winpe-' + Date.now() + '.bat');
+  fs.writeFileSync(bat,
+    '@echo off\r\n' +
+    'call "' + ADK_DANDI + '"\r\n' +
+    'powershell -NoProfile -ExecutionPolicy Bypass -File "' + script + '" -MediaOut "' + mediaDir + '"' + drvArg + ' > "' + logFile + '" 2>&1\r\n');
+  const code = await runCode('cmd', ['/c', bat]);
+  try { fs.rmSync(bat, { force: true }); } catch (e) { /* ignore */ }
+  if (code === 0 && fs.existsSync(path.join(mediaDir, 'sources', 'boot.wim'))) return { built: true };
+  return { built: false, reason: 'сборка образа не удалась (код ' + code + '). Лог: ' + logFile };
+}
+
+// ------------------------------------------------------------------
+// Разметка и раскладка (Windows)
+// ------------------------------------------------------------------
+function freeLetters(n) {
+  const order = 'WVUTSRQPONMLKJIHGFEDYZX'.split('');
+  const res = [];
+  for (const L of order) {
+    if (!fs.existsSync(L + ':\\')) { res.push(L); if (res.length === n) break; }
+  }
+  return res;
+}
+
+async function partition(diskNumber, esp, data) {
+  const script =
+    'select disk ' + diskNumber + '\r\n' +
+    'clean\r\n' +
+    'convert gpt\r\n' +
+    'create partition efi size=512\r\n' +
+    'format fs=fat32 quick label=ARISTEFI\r\n' +
+    'assign letter=' + esp + '\r\n' +
+    'create partition primary\r\n' +
+    'format fs=exfat quick label=ARISTDATA\r\n' +
+    'assign letter=' + data + '\r\n' +
+    'exit\r\n';
+  const sp = path.join(os.tmpdir(), 'arist-dp-' + Date.now() + '.txt');
+  fs.writeFileSync(sp, script, 'latin1');
+  const code = await runCode('cmd', ['/c', 'diskpart /s "' + sp + '"']);
+  try { fs.rmSync(sp, { force: true }); } catch (e) { /* ignore */ }
+  return code;
+}
+
 function copyPayload(root, payloadDir, opts) {
   for (const e of fs.readdirSync(payloadDir, { withFileTypes: true })) {
     if (!opts.tools && e.name === 'TOOLS') continue;
@@ -181,85 +177,72 @@ function copyPayload(root, payloadDir, opts) {
   }
 }
 
-// Windows: autorun.inf с иконкой + скрытие служебного (видимы только ISO/RESCUE/TOOLS)
-async function finalizeFlashWin(root) {
+async function finalizeFlashWin(root, dataLetter, label, esp) {
+  // имя тома (можно по-русски)
   try {
-    fs.writeFileSync(path.join(root, 'autorun.inf'),
-      '[autorun]\r\nicon=aristocrat.ico\r\nlabel=Aristocrat USB\r\n', 'latin1');
+    await run('powershell.exe', ['-NoProfile', '-Command',
+      "Set-Volume -DriveLetter " + dataLetter + " -NewFileSystemLabel '" + (label || 'ARISTOCRAT') + "' -ErrorAction SilentlyContinue"]);
   } catch (e) { /* ignore */ }
-  const hide = ['ventoy', 'autorun.inf', 'aristocrat.ico', 'aristocrat_log.txt'];
-  for (const h of hide) {
+  // autorun.inf с иконкой
+  try {
+    fs.writeFileSync(path.join(root, 'autorun.inf'), '[autorun]\r\nicon=aristocrat.ico\r\nlabel=Aristocrat USB\r\n', 'latin1');
+  } catch (e) { /* ignore */ }
+  // прячем служебное (видимы только ISO/RESCUE/TOOLS)
+  for (const h of ['boot', 'AristocratPE', 'autorun.inf', 'aristocrat.ico', 'aristocrat_log.txt', 'aristocrat-install.log', 'aristocrat-winpe-build.log']) {
     const p = path.join(root, h);
     if (fs.existsSync(p)) { try { await runCode('attrib', ['+h', '+s', p]); } catch (e) { /* ignore */ } }
   }
+  // убрать букву у EFI-раздела, чтобы не светился в проводнике
+  try {
+    const sp = path.join(os.tmpdir(), 'arist-dp2-' + Date.now() + '.txt');
+    fs.writeFileSync(sp, 'select volume ' + esp + '\r\nremove letter=' + esp + '\r\nexit\r\n', 'latin1');
+    await runCode('cmd', ['/c', 'diskpart /s "' + sp + '"']);
+    fs.rmSync(sp, { force: true });
+  } catch (e) { /* ignore */ }
 }
 
-async function winDataRoot(diskNumber, label) {
-  const ps =
-    `$v = Get-Partition -DiskNumber ${diskNumber} -ErrorAction SilentlyContinue | ` +
-    `Get-Volume -ErrorAction SilentlyContinue | ` +
-    `Where-Object { $_.DriveLetter } | Select-Object -First 1; ` +
-    `if ($v) { try { Set-Volume -DriveLetter $v.DriveLetter -NewFileSystemLabel '${label}' -ErrorAction SilentlyContinue } catch {}; $v.DriveLetter }`;
-  const out = (await run('powershell.exe', ['-NoProfile', '-Command', ps])).trim();
-  if (!out) throw new Error('Не нашёл раздел данных флешки после установки.');
-  return out.charAt(0) + ':\\';
+async function installWin(opts, payloadDir, say) {
+  const letters = freeLetters(2);
+  if (letters.length < 2) throw new Error('Нет свободных букв дисков для разметки.');
+  const esp = letters[0], data = letters[1];
+
+  say(5, 'Размечаю флешку (EFI + данные)...');
+  const pc = await partition(opts.device, esp, data);
+  await new Promise((r) => setTimeout(r, 2500));
+  const espRoot = esp + ':\\', dataRoot = data + ':\\';
+  if (!fs.existsSync(espRoot) || !fs.existsSync(dataRoot)) {
+    throw new Error('Разметка не удалась (diskpart код ' + pc + '). Разделы не появились.');
+  }
+
+  say(25, 'Ставлю загрузчик GRUB на EFI-раздел...');
+  const g = grubDir();
+  if (!fs.existsSync(path.join(g, 'EFI'))) throw new Error('В сборке нет файлов загрузчика GRUB.');
+  // Загрузчик, меню, тема, wimboot — всё на EFI-раздел (GRUB ищет конфиг там же).
+  fs.cpSync(path.join(g, 'EFI'), path.join(espRoot, 'EFI'), { recursive: true });
+  fs.cpSync(path.join(g, 'boot'), path.join(espRoot, 'boot'), { recursive: true });
+
+  say(40, 'Копирую меню, тему и инструменты...');
+  copyPayload(dataRoot, payloadDir, opts);
+
+  let note = '';
+  if (opts.winpe) {
+    say(55, 'Готовлю спасательную среду WinPE — при первом разе поставится ADK...');
+    const logFile = path.join(dataRoot, 'aristocrat-winpe-build.log');
+    const r = await buildWinpeMedia(path.join(dataRoot, 'AristocratPE'), logFile, say);
+    note = r.built ? ' Среда «Спасение» собрана.' : ' Среда НЕ собрана: ' + r.reason;
+  }
+
+  say(95, 'Завершаю: имя, иконка, скрытие служебного...');
+  await finalizeFlashWin(dataRoot, data, opts.label || 'ARISTOCRAT', esp);
+
+  say(100, `Готово. Флешка собрана.` + note + ' Загрузитесь с неё (UEFI, Secure Boot выключить).');
 }
 
-async function linuxDataRoot(device) {
-  const part = /[0-9]$/.test(device) ? `${device}p1` : `${device}1`;
-  try { await run('udisksctl', ['mount', '-b', part]); } catch (e) { /* возможно уже смонтирован */ }
-  const out = await run('lsblk', ['-J', '-o', 'NAME,MOUNTPOINT', part]);
-  const tree = JSON.parse(out);
-  const mp = tree.blockdevices && tree.blockdevices[0] && tree.blockdevices[0].mountpoint;
-  if (!mp) throw new Error('Не удалось смонтировать раздел данных флешки.');
-  return mp;
-}
-
-// ------------------------------------------------------------------
-// Установка (нативно, из вшитого Ventoy)
 // ------------------------------------------------------------------
 async function install(opts, payloadDir, onProgress) {
   const say = (percent, text) => onProgress({ percent, text });
-  const vdir = ventoyDir();
-
-  if (process.platform === 'win32') {
-    const exe = findFile(vdir, 'Ventoy2Disk.exe');
-    if (!exe) throw new Error('Ventoy не найден в сборке приложения.');
-    say(20, 'Устанавливаю Ventoy на флешку...');
-    // Консольный режим Ventoy: тихая установка на физический диск, без окна.
-    const code = await runCode(exe, ['VTOYCLI', '/I', '/PhyDrive:' + opts.device], { cwd: path.dirname(exe) });
-    if (code !== 0) throw new Error('Установка Ventoy не удалась (код ' + code + ').');
-    say(70, 'Ищу раздел данных флешки...');
-    await new Promise((r) => setTimeout(r, 2500));
-    const root = await winDataRoot(opts.device, opts.label || 'ARISTOCRAT');
-    say(85, 'Копирую меню, тему и инструменты...');
-    copyPayload(root, payloadDir, opts);
-    await finalizeFlashWin(root);
-    let winpeNote = '';
-    if (opts.winpe) {
-      say(90, 'Готовлю спасательную среду WinPE — при первом разе поставится Windows ADK, это надолго...');
-      const r = await buildWinpe(path.join(root, 'ISO'), say);
-      winpeNote = r.built
-        ? ' Спасательная среда собрана — при загрузке появится пункт «Спасение».'
-        : ' Спасательная среда НЕ собрана: ' + r.reason;
-    }
-    say(100, `Готово. Флешка собрана (${root}).` + winpeNote);
-  } else if (process.platform === 'linux') {
-    const sh = findFile(vdir, 'Ventoy2Disk.sh');
-    if (!sh) throw new Error('Ventoy не найден в сборке приложения.');
-    try { fs.chmodSync(sh, 0o755); } catch (e) { /* ignore */ }
-    say(20, 'Устанавливаю Ventoy (нужен пароль администратора)...');
-    const code = await runCode('pkexec', ['sh', sh, '-I', '-L', (opts.label || 'ARISTOCRAT'), opts.device]);
-    if (code !== 0) throw new Error('Установка Ventoy отменена или не удалась.');
-    say(70, 'Монтирую раздел данных...');
-    await new Promise((r) => setTimeout(r, 1500));
-    const root = await linuxDataRoot(opts.device);
-    say(88, 'Копирую меню, тему и инструменты...');
-    copyPayload(root, payloadDir, opts);
-    say(100, `Готово. Флешка собрана (${root}). Образы ОС кладите в папку ISO.`);
-  } else {
-    throw new Error('Эта система не поддерживается.');
-  }
+  if (process.platform === 'win32') return installWin(opts, payloadDir, say);
+  throw new Error('Linux-установщик под новый загрузчик ещё в разработке. Используйте Windows.');
 }
 
 module.exports = { listDrives, install };

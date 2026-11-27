@@ -19,7 +19,8 @@ param(
   [string]$Out = ".",
   [string]$Arch = "amd64",
   [string]$Work = "$env:TEMP\AristocratWinPE",
-  [string]$Drivers = ""
+  [string]$Drivers = "",
+  [string]$MediaOut = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -93,15 +94,22 @@ finally {
   & dism.exe /Unmount-Image /MountDir:$mount /Commit
 }
 
-# --- 6. собираю ISO ---
-if (-not (Test-Path $Out)) { New-Item -ItemType Directory -Force -Path $Out }
-$iso = Join-Path $Out "Aristocrat_WinPE.iso"
-Info "Собираю ISO: $iso"
-& MakeWinPEMedia.cmd /ISO $Work $iso
-if ($LASTEXITCODE -ne 0) { Die "MakeWinPEMedia вернул код $LASTEXITCODE." }
-if (-not (Test-Path $iso)) { Die "ISO не создан." }
+# --- 6. вывод ---
+if ($MediaOut -ne "") {
+  # Загрузочные файлы WinPE (для нашего загрузчика GRUB через wimboot/chainload)
+  Info "Копирую загрузочные файлы WinPE в $MediaOut"
+  if (Test-Path $MediaOut) { Remove-Item $MediaOut -Recurse -Force }
+  New-Item -ItemType Directory -Force -Path $MediaOut | Out-Null
+  Copy-Item (Join-Path $Work "media\*") $MediaOut -Recurse -Force
+  if (-not (Test-Path (Join-Path $MediaOut "sources\boot.wim"))) { Die "boot.wim не скопирован." }
+} else {
+  if (-not (Test-Path $Out)) { New-Item -ItemType Directory -Force -Path $Out }
+  $iso = Join-Path $Out "Aristocrat_WinPE.iso"
+  Info "Собираю ISO: $iso"
+  & MakeWinPEMedia.cmd /ISO $Work $iso
+  if ($LASTEXITCODE -ne 0) { Die "MakeWinPEMedia вернул код $LASTEXITCODE." }
+  if (-not (Test-Path $iso)) { Die "ISO не создан." }
+}
 
 Remove-Item $Work -Recurse -Force -ErrorAction SilentlyContinue
 Info "Готово."
-Write-Host "   Положите Aristocrat_WinPE.iso в папку ISO на флешке — пункт меню" -ForegroundColor Green
-Write-Host "   'Спасение — рабочий стол Windows' загрузит среду и сам откроет мастер." -ForegroundColor Green

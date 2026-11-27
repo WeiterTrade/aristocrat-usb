@@ -33,6 +33,8 @@ jobs:
           cp -r /usr/lib/grub/i386-pc out/boot/grub/ 2>/dev/null || true
           cp -r /usr/lib/grub/x86_64-efi out/boot/grub/ 2>/dev/null || true
           cp /usr/share/grub/unicode.pf2 out/boot/grub/fonts/unicode.pf2
+          # wimboot — загрузчик WinPE для GRUB (UEFI и BIOS)
+          curl -fL -o out/boot/wimboot https://github.com/ipxe/wimboot/releases/latest/download/wimboot
           # тема и конфиг
           cp boot/grub/grub.cfg out/boot/grub/grub.cfg
           cp -r boot/grub/theme out/boot/grub/theme
@@ -62,10 +64,17 @@ jobs:
               installer/dist/*.AppImage
               installer/dist/*.deb
               installer/dist/*.rpm
+    needs: bootloader
     runs-on: ${{ matrix.os }}
     steps:
       - name: Забрать код
         uses: actions/checkout@v4
+
+      - name: Загрузчик GRUB в ресурсы установщика
+        uses: actions/download-artifact@v4
+        with:
+          name: bootloader-grub
+          path: installer/resources/grub
 
       - name: Node.js
         uses: actions/setup-node@v4
