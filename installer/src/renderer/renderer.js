@@ -42,7 +42,7 @@ refreshBtn.addEventListener('click', loadDrives);
 installBtn.addEventListener('click', async () => {
   const device = drives.value;
   if (!device) { alert('Сначала выберите флешку.'); return; }
-  const name = ($('label').value || 'ARISTOCRAT').trim().toUpperCase().slice(0, 11);
+  const name = ($('label').value || 'Aristocrat USB').trim().slice(0, 15);
   var warn = 'Все данные на выбранной флешке будут стёрты.';
   if ($('optWinpe').checked && window.api.platform === 'win32') {
     warn += '\n\nДля спасательной среды в первый раз будет скачан и установлен Windows ADK ' +

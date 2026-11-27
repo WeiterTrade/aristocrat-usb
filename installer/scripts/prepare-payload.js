@@ -14,9 +14,17 @@ function rmrf(p) { fs.rmSync(p, { recursive: true, force: true }); }
 function mkdir(p) { fs.mkdirSync(p, { recursive: true }); }
 function copy(src, dst) { fs.cpSync(src, dst, { recursive: true }); }
 
+// .bat для консоли Windows — в CP866 + CRLF
 function copyCp866(src, dst) {
   const text = fs.readFileSync(src, 'utf8').replace(/\r?\n/g, '\r\n');
   fs.writeFileSync(dst, iconv.encode(text, 'cp866'));
+}
+// Текстовые подсказки (.txt) — UTF-8 с BOM + CRLF, чтобы Блокнот читал без кракозябр
+function writeTxt(dst, text) {
+  fs.writeFileSync(dst, '﻿' + text.replace(/\r?\n/g, '\r\n'), 'utf8');
+}
+function copyTxt(src, dst) {
+  writeTxt(dst, fs.readFileSync(src, 'utf8'));
 }
 
 rmrf(out);
@@ -29,22 +37,21 @@ mkdir(path.join(out, 'TOOLS', 'wizard'));
 copy(path.join(root, 'boot', 'ventoy', 'ventoy.json'), path.join(out, 'ventoy', 'ventoy.json'));
 copy(path.join(root, 'boot', 'ventoy', 'theme'), path.join(out, 'ventoy', 'theme'));
 
-// Скрипт-реаниматор и инструкция (CP866 + CRLF)
+// Скрипт-реаниматор (CP866) и инструкция (UTF-8 для Блокнота)
 copyCp866(path.join(root, 'rescue', 'scripts', 'reanimator.bat'), path.join(out, 'TOOLS', 'reanimator.bat'));
-copyCp866(path.join(root, 'rescue', 'scripts', 'README.txt'), path.join(out, 'TOOLS', 'README.txt'));
+copyTxt(path.join(root, 'rescue', 'scripts', 'README.txt'), path.join(out, 'TOOLS', 'README.txt'));
 
 // Мастер-экран
 copy(path.join(root, 'rescue', 'wizard', 'wizard.hta'), path.join(out, 'TOOLS', 'wizard', 'wizard.hta'));
 
-// WinPE-автозапуск (для справки/сборки среды)
-mkdir(path.join(out, '_winpe'));
-copy(path.join(root, 'boot', 'winpe', 'startnet.cmd'), path.join(out, '_winpe', 'startnet.cmd'));
+// Иконка флешки (для autorun.inf)
+copy(path.join(__dirname, '..', 'build', 'icon.ico'), path.join(out, 'aristocrat.ico'));
 
-// Пометки в пустых папках
-fs.writeFileSync(path.join(out, 'ISO', 'положите_образы_сюда.txt'),
-  iconv.encode('Сюда кладите образы ОС: WinPE, SystemRescue, Windows, Ubuntu.\r\n', 'cp866'));
-fs.writeFileSync(path.join(out, 'RESCUE', 'спасённые_файлы.txt'),
-  iconv.encode('Сюда мастер сохраняет спасённые файлы.\r\n', 'cp866'));
+// Пометки в папках (UTF-8 с BOM)
+writeTxt(path.join(out, 'ISO', 'положите_образы_сюда.txt'),
+  'Сюда кладите образы ОС: WinPE, SystemRescue, Windows, Ubuntu.\r\nОни сами появятся в загрузочном меню.\r\n');
+writeTxt(path.join(out, 'RESCUE', 'спасённые_файлы.txt'),
+  'Сюда мастер сохраняет спасённые файлы.\r\n');
 
 // Сборщик WinPE (для установщика на Windows): кладём рядом build-winpe.ps1 и startnet.cmd
 rmrf(winpeOut);

@@ -172,6 +172,19 @@ function copyPayload(root, payloadDir, opts) {
   }
 }
 
+// Windows: autorun.inf с иконкой + скрытие служебного (видимы только ISO/RESCUE/TOOLS)
+async function finalizeFlashWin(root) {
+  try {
+    fs.writeFileSync(path.join(root, 'autorun.inf'),
+      '[autorun]\r\nicon=aristocrat.ico\r\nlabel=Aristocrat USB\r\n', 'latin1');
+  } catch (e) { /* ignore */ }
+  const hide = ['ventoy', 'autorun.inf', 'aristocrat.ico', 'aristocrat_log.txt'];
+  for (const h of hide) {
+    const p = path.join(root, h);
+    if (fs.existsSync(p)) { try { await runCode('attrib', ['+h', '+s', p]); } catch (e) { /* ignore */ } }
+  }
+}
+
 async function winDataRoot(diskNumber, label) {
   const ps =
     `$v = Get-Partition -DiskNumber ${diskNumber} -ErrorAction SilentlyContinue | ` +
@@ -212,6 +225,7 @@ async function install(opts, payloadDir, onProgress) {
     const root = await winDataRoot(opts.device, opts.label || 'ARISTOCRAT');
     say(85, 'Копирую меню, тему и инструменты...');
     copyPayload(root, payloadDir, opts);
+    await finalizeFlashWin(root);
     let winpeNote = '';
     if (opts.winpe) {
       say(90, 'Готовлю спасательную среду WinPE — при первом разе поставится Windows ADK, это надолго...');
