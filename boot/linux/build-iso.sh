@@ -18,6 +18,7 @@ cd "$WORK"
 
 # Базовая конфигурация образа
 lb config \
+  --mode debian \
   --distribution bookworm \
   --architectures amd64 \
   --binary-images iso-hybrid \
